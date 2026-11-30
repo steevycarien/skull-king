@@ -30,7 +30,7 @@ h1,h2{font-family:var(--display);font-weight:400;margin:0;letter-spacing:.01em;t
 h1{font-size:2.4rem;color:var(--brass);line-height:1}
 h2{font-size:1.6rem;line-height:1.1}
 .sub{color:var(--muted);font-size:.9rem;margin:4px 0 0}
-header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:6px}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-top:6px}
 .roundbadge{font-family:var(--display);font-size:1.25rem;background:var(--deck2);border:1px solid var(--line);border-radius:10px;padding:4px 12px;white-space:nowrap}
 .roundbadge b{color:var(--brass);font-weight:400}
 section{display:flex;flex-direction:column;gap:12px}
@@ -179,7 +179,7 @@ body.desk .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(25
 .sync.live{color:var(--good);border-color:rgba(111,207,151,.5)}.sync.live i{background:var(--good)}
 .sync.warn{color:var(--warn);border-color:var(--warn)}.sync.warn i{background:var(--warn)}
 .hright{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.clock{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85rem;text-align:right;white-space:nowrap}
+.clock{min-height:2.4rem;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85rem;text-align:right;white-space:nowrap}
 .clock .ctime{color:var(--ink);font-size:1.15rem}.clock .ctime.soon{color:var(--warn)}.clock .ctime.over{color:var(--bad);animation:pulse 1s ease-in-out infinite alternate}
 .clock .cdown{display:block;font-size:.75rem;color:var(--warn)}
 @keyframes pulse{to{opacity:.45}}
@@ -642,6 +642,7 @@ let snapN=0;
 let ref=null,histCol=null,profCol=null,canWrite=true,dirty=false,writing=false,timer=null,sync=(window.claude&&window.claude.use)?'connecting':'local';
 let history=(loadJSON(KEY+'-history')||[]), histRemote=false;
 let profiles=(loadJSON(KEY+'-profiles')||[]), profRemote=false;
+let myName='';window.addEventListener('skull-name',e=>{const d=e.detail||{};if(d.uid){if(d.uid===myId)myName=d.name||'';else{delete names[d.uid];asked.delete(d.uid)}resolveNames();softRender()}});
 let downloads=null, userApi=null, myId=null, amOwner=false, names={}, asked=new Set();
 /* ---- plume (un seul trésorier à la fois) ---- */
 let penRef=null, pen=null, lastBeat={beat:null,at:Date.now()}, beatTimer=null, wake=null;
@@ -707,7 +708,9 @@ function bindPen(){
   on('penReclaimYes',async()=>{const from=penHolder();ui.confirmReclaim=false;await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(`reprend la plume à @@${from}@@ (propriétaire de la partie)`);save(true);render();toast('Vous tenez la plume')});
 }
 function onPenSnap(d){
-  const before=pen; pen=d||null; resolveNames();
+  const before=pen; pen=d||null;
+  {const u0=before&&before.uid,u1=pen&&pen.uid,r0=before&&before.req&&before.req.uid,r1=pen&&pen.req&&pen.req.uid;if(u0!==u1||r0!==r1)[u0,u1,r0,r1].forEach(u=>{if(u&&u!==myId){delete names[u];asked.delete(u)}})}
+  resolveNames();
   if(pen&&pen.beat!==lastBeat.beat) lastBeat={beat:pen.beat,at:Date.now()};
   const was=before&&before.uid===myId, is=pen&&pen.uid===myId;
   if(is&&pen.req&&pen.req.uid&&!(before&&before.req&&before.req.at===pen.req.at)){toast(`🙋 ${nameOf(pen.req.uid)} demande la plume`);whistle()}
@@ -737,7 +740,7 @@ async function connect(){
   window.claude.use('downloads').then(d=>{downloads=d}).catch(()=>{});
   let db=null; try{db=await window.claude.use('db')}catch(e){}
   if(!db){sync='local';paintSync();return}
-  try{const user=await window.claude.use('user'); userApi=user; if(user){const cw=await user.can('data.write'); if(cw===false) canWrite=false; myId=await user.id(); amOwner=!!(await user.isOwner())}}catch(e){}
+  try{const user=await window.claude.use('user'); userApi=user; if(user){const cw=await user.can('data.write'); if(cw===false) canWrite=false; myId=await user.id(); amOwner=!!(await user.isOwner()); if(typeof user.setName==='function'){try{myName=String(await user.name()||'')}catch(e){}}}}catch(e){}
   DB=db; histCol=db.collection('history'); profCol=db.collection('profiles');
   db.collection('games').onSnapshot(q=>{const was=tablesRemote?new Set(tables.map(x=>x.id)):null; tables=q.docs.map(d=>({id:d.id,data:clone(d.data())})); tablesRemote=true; if(location.hash==='#parties') softRender(); if(location.hash==='#tv'){tvTablesChanged(was)}},()=>{});
   histCol.onSnapshot(q=>{history=q.docs.map(d=>clone(d.data())); histRemote=true; purgeOld(); if(['#historique','#joueurs','#tournoi'].includes(location.hash)) softRender()},()=>{});
@@ -1925,6 +1928,8 @@ function renderParties(){
   const isLibre=t=>{const st=normalize(clone(t.data));return !st||(st.phase!=='game'&&(st.example||!st.players.length))};
   const hereLibre=list.some(t=>t.id===TID&&isLibre(t));
   for(let i=list.length-1;i>=0;i--)if(isLibre(list[i]))list.splice(i,1);
+  if(userApi&&typeof userApi.setName==='function')html+=`<section class="panel"><h2>✍️ Votre prénom sur cet appareil</h2><p class="sub">C'est le nom que voient les autres quand vous tenez ou demandez la plume. Modifiable à tout moment.</p>
+    <div class="row"><input type="text" id="myName" placeholder="Votre prénom" maxlength="24" autocomplete="off" value="${esc(ui.myNameDraft!=null?ui.myNameDraft:myName)}" style="flex:1;min-width:0"><button class="btn primary small" id="myNameGo">Enregistrer</button></div></section>`;
   html+=`<section class="panel"><h2>Nouvelle partie en parallèle</h2><p class="sub">Chaque partie a sa propre table, sa plume, son journal et son écran TV. Chaque appareil choisit la partie qu'il suit.</p>
     <div class="row"><input type="text" id="newTable" placeholder="Nom (ex. Table du Caboulot)" maxlength="40" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary small" id="newTableGo">Créer et ouvrir</button></div><p class="sub" id="ntErr" hidden></p></section>
   <section class="panel"><h2>Parties ouvertes (${list.length})</h2>${list.length?'':`<p class="sub">Aucune partie en cours.${hereLibre?' La Table 1 est libre.':''}</p>${hereLibre&&canWrite?'<div class="row"><a class="btn primary small" href="#">✏️ Préparer une partie sur la Table 1</a></div>':''}`}<div style="display:flex;flex-direction:column;gap:10px">${list.map(t=>{
@@ -1939,6 +1944,7 @@ function renderParties(){
       ${ui.confirmDel===t.id?`<p class="sub">${st.rounds.length&&!fin?'La partie en cours sera archivée comme interrompue.':'Les parties terminées restent dans l\'historique.'}</p>`:''}</div>`}).join('')}</div></section>`;
   app.innerHTML=html;
   app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>selectTable(b.dataset.open));
+  {const mi=document.getElementById('myName'),mg=document.getElementById('myNameGo');if(mi&&mg){mi.oninput=()=>{ui.myNameDraft=mi.value};const go=async()=>{const v=mi.value.trim().slice(0,24);if(!v){mi.focus();return}try{await userApi.setName(v);myName=v;ui.myNameDraft=null;toast(`✍️ Vous êtes maintenant « ${v} »`)}catch(e){toast('Impossible d\'enregistrer le prénom.')}};mg.onclick=go;mi.onkeydown=e=>{if(e.key==='Enter')go()}}}
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ui.confirmDel=b.dataset.del;keepScroll(renderParties)});
   app.querySelectorAll('[data-delno]').forEach(b=>b.onclick=()=>{ui.confirmDel=null;keepScroll(renderParties)});
   app.querySelectorAll('[data-kill]').forEach(b=>b.onclick=()=>killAsk(b.dataset.kill));
