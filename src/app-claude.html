@@ -1251,14 +1251,14 @@ async function killTable(t){
     if(st0&&st0.rounds&&st0.rounds.length){const now=new Date().toISOString();
       await saveHist({id:st0.gameId||newId(),date:st0.startedAt||now,endedAt:now,players:clone(st0.players),rounds:clone(st0.rounds),totals:totalsOf(st0),stars:clone(st0.stars||{}),penal:clone(st0.penal||{}),finished:false,early:true,treasurer:st0.treasurer||null,log:clone(st0.log||[]),name:nm,v:2,deletedAt:now});binned=true}
     if(t==='current'){const fresh=Object.assign(freshSetup(),{players:[],example:false,log:[],name:''});if(DB){await DB.doc(gamePath(t)).set(clone(fresh));try{await DB.doc(penPath(t)).delete()}catch(e){}}if(TID==='current'){state=fresh;saveJSON(SKEY(),state)}}
-    else{if(DB){await DB.doc(gamePath(t)).delete();try{await DB.doc(penPath(t)).delete()}catch(e){}}tables=tables.filter(x=>x.id!==t);try{localStorage.removeItem(SKEY(t))}catch(e){}
+    else{if(DB){if(t===TID){clearTimeout(timer);dirty=false}await DB.doc(gamePath(t)).delete();try{await DB.doc(penPath(t)).delete()}catch(e){}}tables=tables.filter(x=>x.id!==t);try{localStorage.removeItem(SKEY(t))}catch(e){}
       if(TID===t){TID='current';saveJSON(KEY+'-table','current');state=normalize(loadJSON(SKEY()))||freshSetup();const known=tables.find(x=>x.id==='current');if(known){const n2=normalize(clone(known.data));if(n2)state=n2}attachTable()}}
   }catch(e){toast('Suppression impossible : vérifiez la connexion.');return}
   toast(binned?`🗑️ ${nm} rangée dans la corbeille (${TRASH_DAYS} jours)`:`🗑️ ${nm} vidée`);render();
 }
 async function closeGame(){
   const t=TID; state.ended=true; await archive(true); addLog('clôt la partie et la range dans l\'historique');
-  if(t!=='current'&&DB){try{await DB.doc(gamePath(t)).delete();await DB.doc(penPath(t)).delete()}catch(e){}tables=tables.filter(x=>x.id!==t);try{localStorage.removeItem(SKEY(t))}catch(e){}
+  if(t!=='current'&&DB){clearTimeout(timer);dirty=false;if(unsubGame){try{unsubGame()}catch(e){}unsubGame=null}try{await DB.doc(gamePath(t)).delete();await DB.doc(penPath(t)).delete()}catch(e){}tables=tables.filter(x=>x.id!==t);try{localStorage.removeItem(SKEY(t))}catch(e){}
     TID='current';saveJSON(KEY+'-table','current');state=normalize(loadJSON(SKEY()))||freshSetup();const known=tables.find(x=>x.id==='current');if(known){const n=normalize(clone(known.data));if(n)state=n}attachTable()}
   else{state=Object.assign(freshSetup(),{log:[],name:''});save()}
   ui.confirmClose=false;toast('🏁 Partie rangée dans l\'historique');location.hash='#historique';render();window.scrollTo(0,0)}
