@@ -153,6 +153,7 @@ tr.tot td{font-weight:700;color:var(--brass)}
 .rules ul{margin:6px 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:3px}
 .rules b{color:var(--ink)}
 details summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.captag{color:var(--brass);font-weight:700}.captag.big{font-size:.6em;border:1px solid var(--brass);border-radius:999px;padding:1px 8px;vertical-align:middle;font-family:inherit}
 #statsBox>summary{font-family:var(--display,inherit);font-size:1.25rem}
 details.pcard summary{font-weight:400}
 .segs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -761,7 +762,7 @@ async function connect(){
   db.collection('games').onSnapshot(q=>{const was=tablesRemote?new Set(tables.map(x=>x.id)):null; tables=q.docs.map(d=>({id:d.id,data:clone(d.data())})); tablesRemote=true; if(location.hash==='#parties') softRender(); if(location.hash==='#tv'){tvTablesChanged(was)}},()=>{});
   histCol.onSnapshot(q=>{history=q.docs.map(d=>clone(d.data())); histRemote=true; purgeOld(); if(['#historique','#joueurs','#tournoi'].includes(location.hash)||/^#profil/.test(location.hash)) softRender()},()=>{});
   profCol.onSnapshot(q=>{profiles=q.docs.map(d=>clone(d.data())); profRemote=true; maybeWho(); if(location.hash==='#joueurs'||location.hash==='#tournoi'||/^#profil/.test(location.hash)||state.phase==='setup'||ui.adding) softRender()},()=>{});
-  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;maybeWho();if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
+  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;capSync();maybeWho();if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
   tickCol=db.collection('tickets');tickCol.onSnapshot(q=>{tickets=q.docs.map(d=>clone(d.data()));const b=document.querySelectorAll('.tkbadge');if(location.hash==='#joueurs'||b.length||amOwner)softRender()},()=>{});
   attachTable();
 }
@@ -1691,6 +1692,9 @@ function renderHistory(){
 
 /* ===================== Qui êtes-vous ? : appareil ↔ profil joueur ===================== */
 let devices={}, devLoaded=false, devCol=null, tickets=[], tickCol=null, whoShown=false, who={q:'',mode:'search',name:'',emoji:'🦜',custom:false,desc:'',pick:false,busy:false};
+function capPids(){const s=new Set();Object.values(devices).forEach(d=>{if(d&&d.cap&&d.pid)s.add(d.pid)});return s}
+function capTag(pid,big){return capPids().has(pid)?` <span class="captag${big?' big':''}" title="Capitaine">⚓${big?' capitaine':''}</span>`:''}
+function capSync(){const d=myId&&devices[myId];if(!amOwner||!devCol||!d||!d.pid||d.cap)return;devCol.doc(myId).set(Object.assign({},d,{cap:true})).catch(()=>{})}
 function myPid(){const d=myId&&devices[myId];return d&&d.pid&&profiles.some(p=>p.id===d.pid)?d.pid:null}
 function meBtnHTML(){if(location.hash==='#tv'||!myId||!DB)return '';const p=myProfile();
   if(p)return `<a class="iconbtn small mebtn${location.hash==='#profil'?' on':''}" id="meBtn" href="#profil" aria-label="Mon profil" title="Mon profil : ${esc(dispName(p))}">${emoHTML(p.emoji)}</a>`;
@@ -1718,7 +1722,7 @@ function openWho(){closeWho();const ov=document.createElement('div');ov.classNam
 function closeWho(){const o=document.getElementById('whoOv');if(o)o.remove()}
 function paintWho(){const o=document.getElementById('whoOv');if(!o)return;const f=document.activeElement&&document.activeElement.id;o.querySelector('.box').innerHTML=whoBody();bindWho();if(f){const el=o.querySelector('#'+f);if(el&&el.focus){el.focus();if(el.value!=null){const v=el.value;el.value='';el.value=v}}}}
 async function linkMe(pid){const p=profiles.find(x=>x.id===pid);devices[myId]={pid,at:Date.now()};
-  try{if(devCol)await devCol.doc(myId).set({pid,at:Date.now()})}catch(e){toast('Lien non enregistré : vérifiez la connexion.')}
+  try{if(devCol)await devCol.doc(myId).set(Object.assign({pid,at:Date.now()},amOwner?{cap:true}:{}))}catch(e){toast('Lien non enregistré : vérifiez la connexion.')}
   if(p&&userApi&&typeof userApi.setName==='function'){try{await userApi.setName(dispName(p).slice(0,24));myName=dispName(p)}catch(e){}}
   if(penOn()&&pen&&(pen.uid===myId||(pen.req&&pen.req.uid===myId))){try{await penRef.update({nameAt:Date.now()})}catch(e){}}
   closeWho();setTimeout(()=>{autoTreasGame()},300);toast({html:`${p?emoHTML(p.emoji):''} Bienvenue à bord, ${p?esc(dispName(p)):''} !`});softRender()}
@@ -1762,7 +1766,7 @@ function renderProfile(){
   let html=header(p?`Profil de ${esc(dispName(p))}`:'Profil','');
   if(!p){html+=`<section class="panel"><h2>👤 Pas encore de profil</h2><p class="sub">Liez cet appareil à votre profil de joueur.</p>${myId&&canWrite&&DB?'<button class="btn primary" id="whoOpen">Choisir mon profil</button>':''}</section>`;app.innerHTML=html;const wo=document.getElementById('whoOpen');if(wo)wo.onclick=()=>{who.mode='search';who.q='';openWho()};bindCommon();return}
   const A=allTimeOf(pid),myT=tickets.filter(t=>t.pid===pid&&t.status!=='done');
-  html+=`<section class="panel profhead"><div class="pbig">${emoHTML(p.emoji)}</div><div class="grow"><h2 style="margin:0">${esc(p.name)}${p.nick?` <span class="sub">« ${esc(p.nick)} »</span>`:''}${mine?' <span class="startpill">vous</span>':''}</h2>
+  html+=`<section class="panel profhead"><div class="pbig">${emoHTML(p.emoji)}</div><div class="grow"><h2 style="margin:0">${esc(p.name)}${p.nick?` <span class="sub">« ${esc(p.nick)} »</span>`:''}${capTag(p.id,1)}${mine?' <span class="startpill">vous</span>':''}</h2>
     ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}${p.card?`<p class="sub" style="margin:2px 0 0">Carte fétiche : <b>${esc(p.card)}</b></p>`:''}
     ${A?`<p class="sub" style="margin:4px 0 0">${A.titles?`${'🏆'.repeat(A.titles)} ${A.titles} titre${A.titles>1?'s':''} de champion · `:''}${nfr(A.pts)} pts de tournoi · ${A.games} parties · ratio ${A.avg.toFixed(2).replace('.',',')} · ${A.wins} victoires · ${ordFR(A.rank)} de tous les temps</p>`:''}</div></section>`;
   if(ed)html+=`<section class="panel"><h2>✏️ ${mine?'Mon profil':'Modifier le profil'}</h2>
@@ -1945,14 +1949,14 @@ function renderPlayers(){
   html+=`<section class="panel"><div><h2>Profils enregistrés</h2><p class="sub">Chaque joueur d'une partie est enregistré ici, et vous pouvez aussi en ajouter à la main. Au départ d'une partie, il suffit de le toucher dans « Joueurs connus ».${canWrite?' Touchez l\'emoji pour le changer.':''}</p></div>
     ${canWrite?`<div class="profrow"><button class="emo" data-pick="__new" aria-label="Choisir l'emoji">${emoHTML(ui.newEmoji||'🦜')}</button><input type="text" id="newProf" placeholder="Nom du nouveau pirate" maxlength="20" autocomplete="off" value="${esc(ui.newProfName||'')}"><button class="btn primary" id="newProfGo">+ Ajouter</button></div>${ui.pick==='__new'?emojiPicker('__new'):''}`:''}
     ${profs.length?`<div style="display:flex;flex-direction:column;gap:8px">${profs.map(p=>`<div class="profrow"><button class="emo" ${canWrite?`data-pick="${esc(p.id)}"`:'disabled'}>${emoHTML(p.emoji)}</button>
-      ${canWrite?`<input type="text" data-prof="${esc(p.id)}" value="${esc(p.name)}" maxlength="20" autocomplete="off" title="Prénom" placeholder="Prénom"><input type="text" class="nick" data-nick="${esc(p.id)}" value="${esc(p.nick||'')}" maxlength="20" autocomplete="off" placeholder="Pseudo affiché en partie" title="Pseudo affiché pendant les parties">${ui.delProf===p.id?`<button class="btn danger small" data-delprof="${esc(p.id)}">Supprimer ?</button><button class="btn ghost small" data-delno="1">Non</button>`:`<button class="iconbtn small" data-delask="${esc(p.id)}" aria-label="Supprimer le profil" title="Supprimer le profil">🗑</button>`}`:`<b>${esc(dispName(p))}</b>${p.nick?` <span class="sub">(${esc(p.name)})</span>`:''}`}</div><details class="palmbox" data-palm="${esc(p.id)}" ${ui.palm===p.id?'open':''}><summary>📜 Palmarès de ${esc(dispName(p))}${p.id===myPid()?' <span class="startpill">vous</span>':''} · <a href="#profil/${encodeURIComponent(p.id)}">👤 profil</a></summary>${palmHTML(p.id)}</details>${ui.pick===p.id?emojiPicker(p.id):''}`).join('')}</div>`:'<p class="sub">Aucun profil pour l\'instant.</p>'}
+      ${canWrite?`<input type="text" data-prof="${esc(p.id)}" value="${esc(p.name)}" maxlength="20" autocomplete="off" title="Prénom" placeholder="Prénom"><input type="text" class="nick" data-nick="${esc(p.id)}" value="${esc(p.nick||'')}" maxlength="20" autocomplete="off" placeholder="Pseudo affiché en partie" title="Pseudo affiché pendant les parties">${ui.delProf===p.id?`<button class="btn danger small" data-delprof="${esc(p.id)}">Supprimer ?</button><button class="btn ghost small" data-delno="1">Non</button>`:`<button class="iconbtn small" data-delask="${esc(p.id)}" aria-label="Supprimer le profil" title="Supprimer le profil">🗑</button>`}`:`<b>${esc(dispName(p))}</b>${p.nick?` <span class="sub">(${esc(p.name)})</span>`:''}`}</div><details class="palmbox" data-palm="${esc(p.id)}" ${ui.palm===p.id?'open':''}><summary>📜 Palmarès de ${esc(dispName(p))}${capTag(p.id)}${p.id===myPid()?' <span class="startpill">vous</span>':''} · <a href="#profil/${encodeURIComponent(p.id)}">👤 profil</a></summary>${palmHTML(p.id)}</details>${ui.pick===p.id?emojiPicker(p.id):''}`).join('')}</div>`:'<p class="sub">Aucun profil pour l\'instant.</p>'}
   </section>`;
   if(userApi&&typeof userApi.becomeCaptain==='function'&&!amOwner)html+=ui.capOpen?`<section class="panel"><h2>⚓ Devenir capitaine</h2><div class="row"><input type="password" id="capCode" placeholder="Code capitaine" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary small" id="capGo">Valider</button><button class="btn ghost small" id="capNo">Annuler</button></div></section>`:`<p style="text-align:center"><button class="forgotlink" id="capOpen" style="margin:0 auto">⚓ Capitaine</button></p>`;
   app.innerHTML=html;
   {const sb=document.getElementById('statsBox');if(sb)sb.ontoggle=()=>{ui.statsOpen=sb.open}}
   {const wo=document.getElementById('whoOpen');if(wo)wo.onclick=()=>{who.mode='search';who.q='';openWho()}}
   {const $=id=>document.getElementById(id);if($('capOpen'))$('capOpen').onclick=()=>{ui.capOpen=true;keepScroll(renderPlayers);setTimeout(()=>{const c=$('capCode');if(c)c.focus()},50)};if($('capNo'))$('capNo').onclick=()=>{ui.capOpen=false;keepScroll(renderPlayers)};
-   const go=async()=>{const v=($('capCode').value||'').trim();if(!v)return;let ok=false;try{ok=await userApi.becomeCaptain(v)}catch(e){}if(ok){amOwner=true;ui.capOpen=false;toast('⚓ Vous êtes capitaine');softRender()}else{toast('Code incorrect');$('capCode').select()}};
+   const go=async()=>{const v=($('capCode').value||'').trim();if(!v)return;let ok=false;try{ok=await userApi.becomeCaptain(v)}catch(e){}if(ok){amOwner=true;capSync();ui.capOpen=false;toast('⚓ Vous êtes capitaine');softRender()}else{toast('Code incorrect');$('capCode').select()}};
    if($('capGo'))$('capGo').onclick=go;if($('capCode'))$('capCode').onkeydown=e=>{if(e.key==='Enter')go()}}
   app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ui.pick=ui.pick===b.dataset.pick?null:b.dataset.pick;keepScroll(renderPlayers)});
   app.querySelectorAll('[data-tdone]').forEach(b=>b.onclick=async()=>{const t=tickets.find(x=>x.id===b.dataset.tdone);if(!t)return;const n=Object.assign({},t,{status:'done',doneAt:new Date().toISOString()});tickets=tickets.map(x=>x.id===t.id?n:x);try{if(tickCol)await tickCol.doc(t.id).set(n)}catch(e){}keepScroll(renderPlayers)});

@@ -115,7 +115,7 @@ async function checkCaptain(fs, uid) {
       history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
     }
   } catch (e) {}
-  if (!!cfg.captainCodeSha256 && lsGet(LS_CAPT) === cfg.captainCodeSha256) return true;
+  // Seul le document captains/<uid> (créé avec le bon code, vérifié par les règles) fait foi.
   try { return (await getDoc(doc(fs, `captains/${uid}`))).exists(); } catch (e) { return false; }
 }
 
@@ -144,7 +144,7 @@ async function use(name) {
     if (saved) publishName(fs, uid, saved);
     return {
       id: async () => uid,
-      isOwner: async () => captain,
+      isOwner: async () => { try { return (await getDoc(doc(fs, `captains/${uid}`))).exists(); } catch (e) { return captain; } },
       can: async () => true,
       // Spécifique au site public : devenir capitaine en tapant le code (renvoie true si le code est bon).
       becomeCaptain: (code) => registerCaptain(fs, uid, code),

@@ -17,7 +17,7 @@ service cloud.firestore {
     // Lien appareil -> profil de joueur.
     match /devices/{uid} {
       allow read: if signedIn();
-      allow write: if me(uid);
+      allow write: if me(uid) && (request.resource == null || request.resource.data.get('cap', false) == false || captain());
     }
     // Capitaines : créé seulement avec le bon code.
     match /captains/{uid} {
