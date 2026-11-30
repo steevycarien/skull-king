@@ -1180,7 +1180,7 @@ function topbar(){
   const h=location.hash, cur=h==='#historique'?'hist':h==='#joueurs'?'joueurs':h==='#tournoi'?'tournoi':h==='#regles'?'regles':h==='#parties'?'parties':h==='#tv'||!canWrite?'tv':'saisie';
   const a=(k,href,l)=>`<a class="nav ${cur===k?'on':''}" href="${href}" ${k==='saisie'?'id="navEntry"':''}>${l}</a>`;
   const v=getViewPref(), b=(k,l,t)=>`<button class="seg ${v===k?'on':''}" data-view="${k}" aria-pressed="${v===k}" title="${t}">${l}</button>`;
-  return `<nav class="topbar">${a('parties','#parties','🗂️ Parties')}${canWrite?a('saisie','#',penOn()&&!iHold()?'🔒 Saisie':'✏️ Saisie'):''}${a('tv','#tv','📺 TV')}${a('hist','#historique','📜 Historique')}${a('tournoi','#tournoi','🏆 Tournoi')}${a('joueurs','#joueurs','👥 Joueurs')}${a('regles','#regles','📖 Règles')}
+  return `<nav class="topbar">${a('parties','#parties','🗂️ Parties')}${canWrite?a('saisie','#',penOn()&&!iHold()?'🔒 Saisie':'✏️ Saisie'):''}${a('tv','#tv','📺 TV')}${a('tournoi','#tournoi','🏆 Tournoi')}${a('joueurs','#joueurs','👥 Joueurs')}${a('hist','#historique','📜 Historique')}${a('regles','#regles','📖 Règles')}
     ${cur==='tv'?'':`<div class="segs" role="group" aria-label="Affichage">${b('auto','Auto','Affichage automatique')}${b('phone','📱','Vue téléphone')}${b('desk','💻','Vue ordinateur')}</div>`}</nav>`;
 }
 function bindCommon(){
@@ -1633,7 +1633,7 @@ function renderHistory(){
       ${ui.confirmEmpty?`<div class="confirm" style="margin-top:10px"><b>Vider la corbeille ?</b><span class="sub">${trash.length} partie(s) seront effacées définitivement.</span><div class="row"><button class="btn danger" id="emptyYes">Oui, vider</button><button class="btn ghost" id="emptyNo">Annuler</button></div></div>`:`<button class="btn danger" id="empty" style="margin-top:10px">Vider la corbeille</button>`}
     </details></section>`;
   }
-  html+=recordsHTML();
+  html+=`<p class="sub" style="text-align:center">📜 Les records (points et jeu, par saison et de tous les temps) sont dans l'onglet <a href="#tournoi">🏆 Tournoi</a>.</p>`;
   app.innerHTML=html;
   const tb=document.getElementById('trashBox'); if(tb) tb.addEventListener('toggle',()=>{ui.trashOpen=tb.open});
   const raw=id=>history.find(h=>h.id===id);
@@ -1664,8 +1664,8 @@ function palmHTML(pid){const P=palmares(pid),SZ=palmSeasons(pid);if(!P.games)ret
   ${Object.keys(P.titles).length?`<div class="ptitles">${Object.entries(P.titles).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<span class="ptl">${esc(t)}${n>1?` <b>×${n}</b>`:''}</span>`).join('')}</div>`:''}
   <ul class="plast">${P.last.map(x=>`<li><span>${esc(fdate(x.date))}${x.name?` · <i>${esc(x.name)}</i>`:''}</span><span>${x.pos===1?'🥇':x.pos===2?'🥈':x.pos===3?'🥉':x.pos+'<sup>e</sup>'}/${x.n} · <b>${x.pts}</b> pts</span>${x.titles.length?`<small>${x.titles.map(esc).join(' · ')}</small>`:''}</li>`).join('')}</ul></div>`}
 /* records de toutes les parties terminées */
-function recordsOf(){
-  const games=history.filter(h=>!h.deletedAt).map(histNorm).filter(g=>g.finished&&g.rounds.length);const R={};
+function recordsOf(rg){
+  const games=history.filter(h=>!h.deletedAt).map(histNorm).filter(g=>g.finished&&g.rounds.length).filter(g=>{if(!rg)return true;const d=localDay(g.date);return d>=rg.from&&d<rg.to});const R={};
   const nm=p=>{const k=profiles.find(x=>x.id===pkey(p));return {emoji:p.emoji,name:k?dispName(k):p.name}};
   const put=(key,label,unit,v,p,g,extra,low)=>{if(v==null||!isFinite(v))return;const r=R[key];if(!r||(low?v<r.v:v>r.v))R[key]={label,unit,v,who:[nm(p)],date:g.date,extra};else if(v===r.v&&!r.who.some(w=>w.name===nm(p).name))r.who.push(nm(p))};
   const wins={},caps={};
@@ -1680,8 +1680,8 @@ function recordsOf(){
   const fake={date:null};Object.values(wins).forEach(w=>put('wins','🏆 Le plus de victoires','victoires',w.n,w.p,fake));Object.values(caps).forEach(w=>put('titles','🎖️ Le plus de titres','titres',w.n,w.p,fake));
   return {n:games.length,list:['hi','gap','round','pir','bid','exact','zero','wins','titles','lo','worst'].filter(k=>R[k]).map(k=>R[k])};
 }
-function recordsHTML(){const X=recordsOf();if(!X.n)return '';
-  return `<section class="panel"><div><h2>📜 Feuille des records</h2><p class="sub">Calculée sur ${X.n} partie${X.n>1?'s':''} terminée${X.n>1?'s':''} de l'historique. Une partie corrigée ou mise à la corbeille met les records à jour.</p></div>
+function recordsHTML(rg,title){const X=recordsOf(rg);if(!X.n)return '';
+  return `<section class="panel"><div><h2>${title||'📜 Records de jeu'}</h2><p class="sub">Annonces, pirates, manches… : ces détails n'existent que pour les parties jouées dans l'appli. Calculés sur ${X.n} partie${X.n>1?'s':''} terminée${X.n>1?'s':''}. Une partie corrigée ou mise à la corbeille met les records à jour.</p></div>
   <div class="records">${X.list.map(r=>`<div class="rec"><b>${esc(r.label)}</b><span class="rv">${r.v} <small>${esc(r.unit)}</small></span><span>${r.who.map(w=>emoHTML(w.emoji)+' '+esc(w.name)).join(', ')}</span>${r.date||r.extra?`<small>${r.date?esc(fdate(r.date)):''}${r.extra?' · '+esc(r.extra):''}</small>`:''}</div>`).join('')}</div></section>`}
 function seasonStats(){
   const games=history.filter(h=>!h.deletedAt).map(histNorm).filter(counted);
@@ -1770,8 +1770,9 @@ function renderTournoi(){
     html+=`<section class="panel"><div><h2>🏆 Les champions</h2><p class="sub">Podium final de chaque saison.</p></div><div class="champs">${S.map(s=>{const L=chTable(s.games).list;return `<div class="champ"><b>Saison ${s.n}${s.live?' <span class="livetag">en cours</span>':''}</b><small>${fd2(s.games[0].d)} → ${fd2(s.games[s.games.length-1].d)} · ${s.games.length} parties</small>${L.filter(p=>p.rank<=3).map(p=>`<span>${medal(p.rank)} ${chWhoHTML(p.k)} <b>${nfr(p.pts)}</b></span>`).join('')}</div>`}).join('')}</div></section>`;
     html+=`<section class="panel"><div><h2>Classement de tous les temps</h2><p class="sub">${games.length} parties sur ${S.length} saisons.</p></div>${chTableHTML(T,{titles:true})}</section>`;
     const RC=chRecords(S);
-    html+=`<section class="panel"><div><h2>📜 Records du tournoi</h2><p class="sub">Calculés sur les points de tournoi des ${S.length} saisons (le classeur ne garde pas les scores détaillés : pas de pirates, d'annonces ni de manches avant l'appli).</p></div>
+    html+=`<section class="panel"><div><h2>📜 Records du tournoi · tous les temps</h2><p class="sub">Calculés sur les points de tournoi des ${S.length} saisons (le classeur ne garde pas les scores détaillés : pas de pirates, d'annonces ni de manches avant l'appli).</p></div>
       <div class="records">${RC.map(r=>`<div class="rec"><b>${esc(r.label)}</b><span class="rv">${String(r.v).replace('.',',')} <small>${esc(r.unit)}</small></span><span>${r.who.map((k,i)=>(k?chWhoHTML(k):'')+(r.extra[i]?` <small>${esc(r.extra[i])}</small>`:'')).join('<br>')}</span></div>`).join('')}</div></section>`;
+    html+=recordsHTML(null,'🎲 Records de jeu · tous les temps');
   } else {
     const s=S.find(x=>x.n===sel),T=chTable(s.games),nApp=s.games.filter(g=>g.src==='app').length;
     html+=`<section class="panel"><div><h2>Saison ${s.n}${s.live?' <span class="livetag">en cours</span>':''}</h2><p class="sub">${s.games.length} parties du ${fd2(s.games[0].d)} au ${fd2(s.games[s.games.length-1].d)}${nApp?` · dont ${nApp} ajoutée${nApp>1?'s':''} depuis l'appli`:''}. 1<sup>er</sup> +5, 2<sup>e</sup> +3, 3<sup>e</sup> +1, dernier −1.</p></div>
@@ -1779,6 +1780,9 @@ function renderTournoi(){
       ${chTableHTML(T)}${chChart(s.games,T.list)}</section>`;
     const lastG=s.games.slice(-8).reverse();
     html+=`<section class="panel"><div><h2>Dernières parties de la saison</h2></div><ul class="plast tlast">${lastG.map(g=>`<li><span>${esc(fd2(g.d))}${g.name?` · <i>${esc(g.name)}</i>`:''}${g.src==='app'?' <small class="sub">(appli)</small>':''}</span><span>${Object.entries(g.pts).sort((a,b)=>b[1]-a[1]).filter(([,v])=>v!==0).map(([k,v])=>`<span class="tp ${v>0?'pos':'neg'}">${chWhoHTML(k)} <b>${v>0?'+':''}${nfr(v)}</b></span>`).join(' ')}</span></li>`).join('')}</ul></section>`;
+    {const RS=chRecords([s]).filter(r=>!/titres de champion|points au total/.test(r.label)),nx=S.find(x=>x.n===s.n+1),rg={from:s.games[0].d,to:nx&&nx.games.length?nx.games[0].d:'9999'};
+      html+=`<section class="panel"><div><h2>📜 Records de la saison ${s.n}</h2><p class="sub">Calculés sur les points de tournoi de la saison.</p></div><div class="records">${RS.map(r=>`<div class="rec"><b>${esc(r.label.replace(' sur une saison',''))}</b><span class="rv">${String(r.v).replace('.',',')} <small>${esc(r.unit)}</small></span><span>${r.who.map((k,i)=>(k?chWhoHTML(k):'')+(r.extra[i]&&!/^saison/.test(r.extra[i])?` <small>${esc(r.extra[i].replace(/^saison \d+, /,''))}</small>`:'')).join('<br>')}</span></div>`).join('')}</div></section>`;
+      html+=recordsHTML(rg,`🎲 Records de jeu de la saison ${s.n}`);}
   }
   app.innerHTML=html;
   app.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{const v=b.dataset.season;ui.season=v==='all'?'all':+v;keepScroll(renderTournoi)});
