@@ -91,48 +91,28 @@ function makeCollection(fs, name) {
 async function publishName(fs, uid, name) {
   try { await setDoc(doc(fs, `users/${uid}`), { name, at: Date.now() }); } catch (e) {}
 }
-function askName(fs, uid) {
-  if (lsGet(LS_NAME) || location.hash === '#tv' || window.__noNamePrompt) return;
-  const ov = document.createElement('div');
-  ov.setAttribute('role', 'dialog');
-  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(5,12,18,.78);padding:16px';
-  ov.innerHTML = `<form style="background:#152834;border:1px solid #2c4756;border-radius:14px;padding:18px;max-width:360px;width:100%;color:#ecdfc4;font-family:Barlow,system-ui,sans-serif;display:flex;flex-direction:column;gap:12px">
-    <div style="font-family:'Pirata One',Georgia,serif;font-size:1.6rem;color:#d9a441">Ahoy, moussaillon !</div>
-    <div style="font-size:.95rem;color:#93a7ad">Ton prénom s'affichera quand tu tiendras la plume du trésorier.</div>
-    <input name="n" type="text" maxlength="24" autocomplete="given-name" placeholder="Ton prénom" style="font:inherit;color:#ecdfc4;background:#0d1b24;border:1px solid #2c4756;border-radius:10px;padding:11px 12px">
-    <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button type="button" data-later style="font:inherit;border:1px solid #2c4756;background:transparent;color:#ecdfc4;border-radius:10px;padding:10px 14px">Plus tard</button>
-      <button type="submit" style="font:inherit;font-weight:700;border:1px solid #d9a441;background:#d9a441;color:#1b1206;border-radius:10px;padding:10px 14px">À l'abordage</button>
-    </div></form>`;
-  const close = () => ov.remove();
-  ov.querySelector('[data-later]').onclick = close;
-  ov.querySelector('form').onsubmit = (ev) => {
-    ev.preventDefault();
-    const n = ov.querySelector('input').value.trim();
-    if (n) { lsSet(LS_NAME, n); publishName(fs, uid, n); }
-    close();
-  };
-  const show = () => { document.body.appendChild(ov); setTimeout(() => ov.querySelector('input').focus(), 50); };
-  if (document.body) show(); else addEventListener('DOMContentLoaded', show);
-}
-
 /* ---------- capitaine (= propriétaire : peut reprendre la plume) ---------- */
 async function sha256(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
-async function checkCaptain() {
+async function checkCaptain(fs, uid) {
   try {
     const p = new URLSearchParams(location.search);
     const code = p.get('capitaine');
     if (code && cfg.captainCodeSha256) {
-      if ((await sha256(code)) === cfg.captainCodeSha256) lsSet(LS_CAPT, cfg.captainCodeSha256);
+      if ((await sha256(code)) === cfg.captainCodeSha256) {
+        lsSet(LS_CAPT, cfg.captainCodeSha256);
+        // Les règles Firestore vérifient le code : seul un vrai capitaine peut créer ce document.
+        try { await setDoc(doc(fs, `captains/${uid}`), { code, at: Date.now() }); } catch (e) { console.warn('[Skull King] capitaine non enregistré', e && e.code); }
+      }
       p.delete('capitaine');
       const q = p.toString();
       history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
     }
   } catch (e) {}
-  return !!cfg.captainCodeSha256 && lsGet(LS_CAPT) === cfg.captainCodeSha256;
+  if (!!cfg.captainCodeSha256 && lsGet(LS_CAPT) === cfg.captainCodeSha256) return true;
+  try { return (await getDoc(doc(fs, `captains/${uid}`))).exists(); } catch (e) { return false; }
 }
 
 /* ---------- téléchargements ---------- */
@@ -155,9 +135,9 @@ async function use(name) {
     return { collection: (n) => makeCollection(fs, n), doc: (p) => makeDoc(fs, p) };
   }
   if (name === 'user') {
-    const captain = await checkCaptain();
+    const captain = await checkCaptain(fs, uid);
     const saved = lsGet(LS_NAME);
-    if (saved) publishName(fs, uid, saved); else askName(fs, uid);
+    if (saved) publishName(fs, uid, saved);
     return {
       id: async () => uid,
       isOwner: async () => captain,

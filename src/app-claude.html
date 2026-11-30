@@ -163,6 +163,7 @@ body.desk .wrap{max-width:1240px}
 .desk4{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.desk4>.col:empty{display:none}
 .deskgrid .col,.desk4 .col{display:flex;flex-direction:column;gap:18px;min-width:0}
 body.desk .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.whobox{width:min(520px,100%)}.whobox input[type=text],.whobox textarea{width:100%;box-sizing:border-box}.whobox textarea{background:var(--deck2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;resize:vertical}.wholist{display:flex;flex-wrap:wrap;gap:6px}.whopick .picker{max-height:220px;overflow:auto}.tkbadge{position:relative;text-decoration:none}.tkbadge b{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:999px;font-size:.7rem;padding:1px 5px}
 .forgotlink{display:block;margin:0 0 8px auto;background:none;border:1px dashed var(--line);border-radius:999px;padding:5px 12px;color:var(--muted);font-size:.85rem}.forgotlink:hover{color:var(--brass);border-color:var(--brass)}.confirm.forgot{border-color:var(--brass);background:rgba(201,162,74,.08);margin-bottom:10px}
 .confirm{display:flex;flex-direction:column;gap:10px;border:1px solid var(--bad);border-radius:12px;padding:12px;background:rgba(239,123,107,.08)}
 .winner{text-align:center;padding:18px 14px}
@@ -653,7 +654,7 @@ function iHold(){return !penOn()||(!!pen&&pen.uid===myId)}
 function penHolder(){return pen&&pen.uid?pen.uid:null}
 function penStale(){return !!penHolder()&&penHolder()!==myId&&Date.now()-lastBeat.at>STALE}
 function canManage(){return !penOn()||iHold()||amOwner}
-function nameOf(uid){if(!uid)return 'Quelqu\'un';if(uid===myId)return 'Vous';return names[uid]||'Quelqu\'un'}
+function nameOf(uid){if(!uid)return 'Quelqu\'un';if(uid===myId)return 'Vous';return devName(uid)||names[uid]||'Quelqu\'un'}
 function resolveNames(){
   if(!userApi) return; const ids=new Set(); if(pen&&pen.uid)ids.add(pen.uid);tables.forEach(t=>{if(t.data&&t.data.uid)ids.add(t.data.uid)});if(pen&&pen.req)ids.add(pen.req.uid); (state.log||[]).forEach(l=>{l.uid&&ids.add(l.uid);String(l.t).replace(/@@([^@]+)@@/g,(m,u)=>{ids.add(u);return m})});
   history.forEach(h=>(h.log||[]).forEach(l=>l.uid&&ids.add(l.uid)));
@@ -745,7 +746,9 @@ async function connect(){
   DB=db; histCol=db.collection('history'); profCol=db.collection('profiles');
   db.collection('games').onSnapshot(q=>{const was=tablesRemote?new Set(tables.map(x=>x.id)):null; tables=q.docs.map(d=>({id:d.id,data:clone(d.data())})); tablesRemote=true; if(location.hash==='#parties') softRender(); if(location.hash==='#tv'){tvTablesChanged(was)}},()=>{});
   histCol.onSnapshot(q=>{history=q.docs.map(d=>clone(d.data())); histRemote=true; purgeOld(); if(['#historique','#joueurs','#tournoi'].includes(location.hash)) softRender()},()=>{});
-  profCol.onSnapshot(q=>{profiles=q.docs.map(d=>clone(d.data())); profRemote=true; if(location.hash==='#joueurs'||location.hash==='#tournoi'||state.phase==='setup'||ui.adding) softRender()},()=>{});
+  profCol.onSnapshot(q=>{profiles=q.docs.map(d=>clone(d.data())); profRemote=true; maybeWho(); if(location.hash==='#joueurs'||location.hash==='#tournoi'||state.phase==='setup'||ui.adding) softRender()},()=>{});
+  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;maybeWho();if(['#parties','#joueurs'].includes(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
+  tickCol=db.collection('tickets');tickCol.onSnapshot(q=>{tickets=q.docs.map(d=>clone(d.data()));const b=document.querySelectorAll('.tkbadge');if(location.hash==='#joueurs'||b.length||amOwner)softRender()},()=>{});
   attachTable();
 }
 let DB=null, tables=[], tablesRemote=false, unsubGame=null, unsubPen=null;
@@ -1165,7 +1168,7 @@ function tvTablesChanged(was){
 function tvTablePick(){if(location.hash!=='#tv'||typeof tables==='undefined')return '';const list=tables.filter(t=>t.data&&Array.isArray(t.data.players)&&t.data.players.length).map(t=>({id:t.id,st:normalize(clone(t.data))})).filter(t=>t.st);if(!list.some(t=>t.id===TID))list.unshift({id:TID,st:state});if(list.length<2)return '';list.sort((a,b)=>String(a.st.startedAt||'').localeCompare(String(b.st.startedAt||'')));
   return `<select id="tvTable" class="tvpick" aria-label="Partie affichée sur la TV">${list.map(t=>{const st=t.st,fin=st.phase==='game'&&(st.ended||st.rounds.length>=ROUNDS),stat=st.phase!=='game'?'en préparation':fin?'terminée':'manche '+(st.rounds.length+1);return `<option value="${esc(t.id)}" ${t.id===TID?'selected':''}>🏴‍☠️ ${esc(tableName(st,t.id))} · ${stat}</option>`}).join('')}</select>`}
 function header(sub,right){
-  return `<header><div><h1>Skull King</h1><p class="sub">${tvTablePick()||(state.phase!=='game'&&(state.example||!state.players.length)&&TID==='current'?`<b style="color:var(--muted)">${!location.hash&&canWrite?'✏️ Nouvelle partie':'⚓ Aucune partie en cours'}</b>`:`<b style="color:var(--ink)">🏴‍☠️ ${esc(tableName())}</b>`)} · ${sub}</p></div><div class="hright"><div class="clock" id="clock">${clockHTML()}</div><div class="hbtns">${right||''}${penIconHTML()}<button class="iconbtn small ${audioBlocked()?'blocked':''}" id="snd" aria-label="${soundOn()?'Couper le son':'Activer le son'}" title="${soundOn()?'Son activé':'Son coupé'}">${soundOn()?'🔊':'🔇'}</button></div>${syncBadge()}</div></header>${topbar()}${penBar()}`;
+  return `<header><div><h1>Skull King</h1><p class="sub">${tvTablePick()||(state.phase!=='game'&&(state.example||!state.players.length)&&TID==='current'?`<b style="color:var(--muted)">${!location.hash&&canWrite?'✏️ Nouvelle partie':'⚓ Aucune partie en cours'}</b>`:`<b style="color:var(--ink)">🏴‍☠️ ${esc(tableName())}</b>`)} · ${sub}</p></div><div class="hright"><div class="clock" id="clock">${clockHTML()}</div><div class="hbtns">${right||''}${ticketBadge()}${penIconHTML()}<button class="iconbtn small ${audioBlocked()?'blocked':''}" id="snd" aria-label="${soundOn()?'Couper le son':'Activer le son'}" title="${soundOn()?'Son activé':'Son coupé'}">${soundOn()?'🔊':'🔇'}</button></div>${syncBadge()}</div></header>${topbar()}${penBar()}`;
 }
 const LIMIT_H=14,LIMIT_M=0;
 function clockHTML(){const d=new Date(),hh=String(d.getHours()).padStart(2,'0'),mm=String(d.getMinutes()).padStart(2,'0');
@@ -1272,12 +1275,12 @@ function renderGame(){
   const ctrl=`<section class="actions">
     ${ui.confirmReset?`<div class="confirm"><b>Commencer une nouvelle partie ?</b><span class="sub">${fin?'La partie terminée est déjà dans l\'historique.':'La partie en cours sera archivée comme interrompue.'} Le carnet repart à zéro, aussi sur l'écran TV.</span>
       <div class="row"><button class="btn danger" id="resetYes">Oui, nouvelle partie</button><button class="btn ghost" id="resetNo">Annuler</button></div></div>`:''}
-    ${ui.confirmEnd?`<div class="confirm"><b>Stopper la partie maintenant ?</b><span class="sub">Elle sera enregistrée comme terminée après ${done} manche${done>1?'s':''}. La manche en cours de saisie ne compte pas. L'image de la feuille de score s'ouvre ensuite pour l'enregistrer.</span>
-      <div class="row"><button class="btn danger" id="endYes">Oui, stopper, enregistrer et exporter</button><button class="btn ghost" id="endNo">Annuler</button></div></div>`:''}
+    ${ui.confirmEnd?`<div class="confirm"><b>Terminer la partie après la manche ${done} ?</b><span class="sub">La partie s'arrête et s'enregistre avec ${done} manche${done>1?'s':''}, comme une fin normale : résultat, points de tournoi${done<MIN_ROUNDS?` (moins de ${MIN_ROUNDS} manches : elle ne comptera pas pour le tournoi)`:''} et tribunal des étoiles. La manche en cours de saisie est abandonnée.</span>
+      <div class="row"><button class="btn danger" id="endYes">Oui, terminer et voir le résultat</button><button class="btn ghost" id="endNo">Annuler</button></div></div>`:''}
     <div class="row">
       ${!fin&&!ui.adding?'<button class="btn" id="addP">+ <span class="lg">Ajouter un </span>joueur</button>':''}
       ${done?'<button class="btn" data-export="current">📷 Exporter<span class="lg"> en image</span></button>':''}
-      ${done&&!fin&&state.editing==null?'<button class="btn danger" id="endNow">⏹ Stop<span class="lg">per et sauvegarder</span></button>':''}
+      ${done&&!fin&&state.editing==null?'<button class="btn danger" id="endNow">🏁 Terminer<span class="lg"> la partie</span></button>':''}
       ${fin&&anyStars()&&state.penDone?'<button class="btn" id="penRedo">⚖️ Revoir la sentence</button>':''}
       ${fin?'<button class="btn" id="reset">Rejouer sur cette table</button>':''}
       ${done&&state.editing==null?'<button class="btn ghost" id="undo" title="Annuler la dernière manche validée">↶ Annuler<span class="lg"> la dernière manche</span></button>':''}
@@ -1324,7 +1327,6 @@ function entryHTML(){
     :`Plis manquants : ${missT} joueur${missT>1?'s':''}`;
   return `<section class="panel">
     ${editing?`<div class="editing">Correction de la manche ${r}. <button class="bonusToggle" id="cancelEdit" style="color:inherit">Abandonner</button></div>`:''}
-    ${!editing&&state.rounds.length&&!isFinished()?(ui.forgotEnd?`<div class="confirm forgot"><b>🏁 Terminer la partie après la manche ${state.rounds.length} ?</b><span class="sub">Pour le cas où le dernier tour a été annoncé à l'oral sans cocher la case. La partie s'arrête et s'enregistre avec ${state.rounds.length} manche${state.rounds.length>1?'s':''}, exactement comme une fin normale${state.rounds.length<MIN_ROUNDS?` (moins de ${MIN_ROUNDS} manches : elle ne comptera pas pour le tournoi)`:''}. La manche en cours de saisie est abandonnée.</span><div class="row"><button class="btn primary" id="forgotYes">Oui, terminer et voir le résultat</button><button class="btn ghost" id="forgotNo">Annuler</button></div></div>`:`<button class="forgotlink" id="forgotEnd">🏁 On a oublié de cocher « Dernier tour » ? Terminer après la manche ${state.rounds.length}</button>`):''}
     <div id="entryTop"><div class="mhead"><h2 style="margin:0">Manche ${r} · ${cardsNow()} carte${cardsNow()>1?'s':''}</h2>${editing?'':`<label class="lastToggle ${d.last?'on':''}" title="Dernier tour proclamé avant les annonces : la partie s'arrête et s'enregistre après cette manche"><input type="checkbox" id="lastR" ${d.last?'checked':''}><span>🏁 Dernier tour${r<MIN_ROUNDS?' <small style="color:var(--warn);font-weight:400">(non comptée)</small>':''}</span></label>`}</div>${editing?'':`<p class="sub ${pById(state.treasurer)?'':'treasmiss'}" style="margin:2px 0 0">💰 Trésorier : <select id="trSel" class="stsel" aria-label="Trésorier"><option value="">—</option>${state.players.map(x=>`<option value="${esc(x.id)}" ${x.id===state.treasurer?'selected':''}>${ptxt(x)}</option>`).join('')}</select> <span style="font-size:.8em">toujours en dernier</span></p>`}<p class="sub" style="margin:2px 0 0">Commence : ${editing?`<b style="color:var(--brass)">${pname(pById(st))}</b>`:`<select id="stSel" class="stsel" aria-label="Qui commence cette manche">${state.players.filter(x=>playing(x.id)).map(x=>`<option value="${esc(x.id)}" ${x.id===st?'selected':''}>${ptxt(x)}</option>`).join('')}</select>`} · Distribue : ${pname(pById(dealer))}</p></div>
     <div class="rows"><div class="rhead"><span></span><span>Annonce</span><span>Plis</span><span>Bonus</span></div>${state.players.map((p,i)=>{
       const e=d.entries[p.id], isOn=playing(p.id);
@@ -1483,7 +1485,7 @@ function bindGame(){
   on('forgotEnd',()=>{ui.forgotEnd=true;keepScroll(renderGame)});
   on('forgotNo',()=>{ui.forgotEnd=false;keepScroll(renderGame)});
   on('forgotYes',()=>{ui.forgotEnd=false;state.ended=true;state.draft=null;addLog(`termine la partie après la manche ${state.rounds.length} (dernier tour annoncé à l'oral)`);archive(true);save();celebrate(state.rounds.length-1,true);renderGame();window.scrollTo({top:0,behavior:'smooth'})});
-  on('endYes',()=>{ui.confirmEnd=false;state.ended=true;state.draft=null;archive(true);save();celebrate(state.rounds.length,true);renderGame();window.scrollTo({top:0,behavior:'smooth'});if(!penPending())setTimeout(()=>openExport(currentGameForExport()),2500)});
+  on('endYes',()=>{ui.confirmEnd=false;state.ended=true;state.draft=null;addLog(`termine la partie après la manche ${state.rounds.length}`);archive(true);save();celebrate(state.rounds.length-1,true);renderGame();window.scrollTo({top:0,behavior:'smooth'})});
   app.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{const id=b.dataset.star,p=pById(id);state.stars=state.stars||{};state.stars[id]=(state.stars[id]||0)+1;addLog(`💩 étoile pour ${p?p.name:'?'} (${state.stars[id]})`);save();keepScroll(renderGame);if(p)starFx(p,state.stars[id])});
   app.querySelectorAll('[data-unstar]').forEach(b=>b.onclick=()=>{const id=b.dataset.unstar,p=pById(id);state.stars=state.stars||{};state.stars[id]=Math.max(0,(state.stars[id]||0)-1);addLog(`retire une étoile à ${p?p.name:'?'} (${state.stars[id]})`);save();keepScroll(renderGame)});
   app.querySelectorAll('[data-penset]').forEach(b=>b.onclick=()=>{const [id,v]=b.dataset.penset.split(':');(ui.penDraft=ui.penDraft||{})[id]=+v;keepScroll(renderGame)});
@@ -1650,6 +1652,61 @@ function renderHistory(){
   bindCommon();
 }
 
+/* ===================== Qui êtes-vous ? : appareil ↔ profil joueur ===================== */
+let devices={}, devLoaded=false, devCol=null, tickets=[], tickCol=null, whoShown=false, who={q:'',mode:'search',name:'',emoji:'🦜',custom:false,desc:'',pick:false,busy:false};
+function myPid(){const d=myId&&devices[myId];return d&&d.pid&&profiles.some(p=>p.id===d.pid)?d.pid:null}
+function myProfile(){const id=myPid();return id?profiles.find(p=>p.id===id):null}
+function devName(uid){const d=devices[uid];const p=d&&d.pid&&profiles.find(x=>x.id===d.pid);return p?dispName(p):''}
+function whoSkip(){try{return sessionStorage.getItem(KEY+'-whoskip')==='1'}catch(e){return false}}
+function maybeWho(){if(whoShown||!devLoaded||!profRemote||!myId||!canWrite||location.hash==='#tv'||myPid()||whoSkip())return;whoShown=true;openWho()}
+function whoMatches(){const q=nrm(who.q);if(!q)return [];return profiles.filter(p=>[p.name,p.nick,...(p.aliases||[])].filter(Boolean).some(n=>nrm(n).includes(q))).sort((a,b)=>{const s=p=>[p.name,p.nick].filter(Boolean).some(n=>nrm(n).startsWith(q))?0:1;return s(a)-s(b)||a.name.localeCompare(b.name)}).slice(0,8)}
+function whoBody(){
+  if(who.mode==='new')return `<h2>🆕 Nouveau pirate</h2>
+    <label class="label">Prénom ou pseudo</label><input type="text" id="whoName" maxlength="20" autocomplete="off" value="${esc(who.name)}">
+    <label class="label">Votre emoji</label><div class="row" style="align-items:center"><button class="emo" id="whoEmo" aria-label="Choisir l'emoji">${emoHTML(who.emoji)}</button><span class="sub">Touchez pour choisir</span></div>${who.pick?`<div class="whopick">${emojiPicker('__who')}</div>`:''}
+    <label class="row" style="align-items:center;gap:8px"><input type="checkbox" id="whoCustom" ${who.custom?'checked':''}> <span>🎨 Je voudrais un smiley personnalisé</span></label>
+    ${who.custom?`<textarea id="whoDesc" rows="3" maxlength="400" placeholder="Décrivez-le : animal, objet, couleurs, accessoires de pirate, animation…">${esc(who.desc)}</textarea><p class="sub" style="margin:0">L'emoji choisi ci-dessus sert en attendant. Le capitaine reçoit votre demande et vous dessine le vôtre.</p>`:''}
+    <div class="row"><button class="btn primary" id="whoCreate" ${who.busy?'disabled':''}>Créer mon profil</button><button class="btn ghost" id="whoBack">← Retour</button></div>`;
+  const M=whoMatches(),cur=myProfile();
+  return `<h2>🏴‍☠️ Qui êtes-vous ?</h2><p class="sub" style="margin:0">Choisissez votre profil de joueur : on saura qui tient la plume et vous retrouverez vos résultats, votre palmarès et vos saisons.</p>
+    ${cur?`<p class="sub" style="margin:0">Actuellement : <b>${emoHTML(cur.emoji)} ${esc(dispName(cur))}</b></p>`:''}
+    <input type="text" id="whoQ" placeholder="Tapez votre prénom ou pseudo…" autocomplete="off" autocapitalize="words" value="${esc(who.q)}">
+    <div class="wholist">${M.map(p=>`<button class="chip" data-whopick="${esc(p.id)}">${emoHTML(p.emoji)} ${esc(p.name)}${p.nick?` <small class="sub">« ${esc(p.nick)} »</small>`:''}</button>`).join('')}</div>
+    ${who.q.trim()?`<button class="btn" id="whoNew">＋ Je ne suis pas dans la liste : créer « ${esc(who.q.trim())} »</button>`:''}
+    <button class="forgotlink" id="whoLater" style="margin:4px auto 0">Plus tard</button>`}
+function openWho(){closeWho();const ov=document.createElement('div');ov.className='overlay';ov.id='whoOv';ov.innerHTML=`<div class="box whobox">${whoBody()}</div>`;document.body.appendChild(ov);bindWho();const q=ov.querySelector('#whoQ,#whoName');if(q){q.focus();const v=q.value;q.value='';q.value=v}}
+function closeWho(){const o=document.getElementById('whoOv');if(o)o.remove()}
+function paintWho(){const o=document.getElementById('whoOv');if(!o)return;const f=document.activeElement&&document.activeElement.id;o.querySelector('.box').innerHTML=whoBody();bindWho();if(f){const el=o.querySelector('#'+f);if(el&&el.focus){el.focus();if(el.value!=null){const v=el.value;el.value='';el.value=v}}}}
+async function linkMe(pid){const p=profiles.find(x=>x.id===pid);devices[myId]={pid,at:Date.now()};
+  try{if(devCol)await devCol.doc(myId).set({pid,at:Date.now()})}catch(e){toast('Lien non enregistré : vérifiez la connexion.')}
+  if(p&&userApi&&typeof userApi.setName==='function'){try{await userApi.setName(dispName(p).slice(0,24));myName=dispName(p)}catch(e){}}
+  if(penOn()&&pen&&(pen.uid===myId||(pen.req&&pen.req.uid===myId))){try{await penRef.update({nameAt:Date.now()})}catch(e){}}
+  closeWho();toast(`${p?emoTxt(p.emoji):''} Bienvenue à bord, ${p?dispName(p):''} !`);softRender()}
+function bindWho(){const o=document.getElementById('whoOv');if(!o)return;const $=id=>o.querySelector('#'+id);
+  o.onclick=e=>{if(e.target===o){closeWho()}};
+  if($('whoQ'))$('whoQ').oninput=e=>{who.q=e.target.value;const L=o.querySelector('.wholist');const M=whoMatches();L.innerHTML=M.map(p=>`<button class="chip" data-whopick="${esc(p.id)}">${emoHTML(p.emoji)} ${esc(p.name)}${p.nick?` <small class="sub">« ${esc(p.nick)} »</small>`:''}</button>`).join('');L.querySelectorAll('[data-whopick]').forEach(b=>b.onclick=()=>linkMe(b.dataset.whopick));const nb=$('whoNew');if(!!who.q.trim()!==!!nb)paintWho();else if(nb)nb.textContent=`＋ Je ne suis pas dans la liste : créer « ${who.q.trim()} »`};
+  o.querySelectorAll('[data-whopick]').forEach(b=>b.onclick=()=>linkMe(b.dataset.whopick));
+  if($('whoNew'))$('whoNew').onclick=()=>{who.mode='new';who.name=who.q.trim();paintWho()};
+  if($('whoLater'))$('whoLater').onclick=()=>{try{sessionStorage.setItem(KEY+'-whoskip','1')}catch(e){}closeWho()};
+  if($('whoBack'))$('whoBack').onclick=()=>{who.mode='search';paintWho()};
+  if($('whoName'))$('whoName').oninput=e=>{who.name=e.target.value};
+  if($('whoEmo'))$('whoEmo').onclick=()=>{who.pick=!who.pick;paintWho()};
+  o.querySelectorAll('[data-emo][data-for="__who"]').forEach(b=>b.onclick=()=>{who.emoji=b.dataset.emo;who.pick=false;paintWho()});
+  if($('whoCustom'))$('whoCustom').onchange=e=>{who.custom=e.target.checked;paintWho()};
+  if($('whoDesc'))$('whoDesc').oninput=e=>{who.desc=e.target.value};
+  if($('whoCreate'))$('whoCreate').onclick=async()=>{const n=who.name.trim();if(!n){$('whoName').focus();return}
+    if(profiles.some(x=>[x.name,x.nick].filter(Boolean).some(v=>nrm(v)===nrm(n)))){toast(`⚠ « ${n} » existe déjà : choisissez-le dans la liste`);who.mode='search';who.q=n;paintWho();return}
+    if(who.custom&&!who.desc.trim()){toast('Décrivez le smiley souhaité');$('whoDesc').focus();return}
+    who.busy=true;paintWho();const rec=pl(n,who.emoji);await saveProfile(rec);
+    if(who.custom){const id=newId('t');const t={id,pid:rec.id,name:n,desc:who.desc.trim().slice(0,400),uid:myId,at:new Date().toISOString(),status:'open'};tickets=tickets.concat([t]);try{if(tickCol)await tickCol.doc(id).set(t)}catch(e){}}
+    who.busy=false;await linkMe(rec.id);if(who.custom)toast('🎨 Demande de smiley envoyée au capitaine');who={q:'',mode:'search',name:'',emoji:'🦜',custom:false,desc:'',pick:false,busy:false}};
+}
+function whoPanelHTML(){if(!myId||!canWrite||!DB)return '';const p=myProfile();
+  return `<section class="panel"><div class="row" style="align-items:center;justify-content:space-between"><div><h2 style="margin:0">👤 ${p?`Vous êtes ${emoHTML(p.emoji)} ${esc(dispName(p))}`:'Qui êtes-vous ?'}</h2><p class="sub" style="margin:2px 0 0">${p?'Ce profil est lié à cet appareil : c\'est votre nom quand vous tenez la plume.':'Liez cet appareil à votre profil de joueur pour retrouver vos résultats.'}</p></div><div class="row">${p?`<a class="btn ghost small" href="#joueurs" data-mypalm="1">📜 Mon palmarès</a>`:''}<button class="btn ${p?'ghost':'primary'} small" id="whoOpen">${p?'Changer':'Choisir mon profil'}</button></div></div></section>`}
+function ticketsHTML(){const open=tickets.filter(t=>t.status!=='done').sort((a,b)=>String(a.at).localeCompare(String(b.at)));if(!amOwner||!open.length)return '';
+  return `<section class="panel tickets"><div><h2>🎨 Demandes de smiley personnalisé (${open.length})</h2><p class="sub">Visibles par le capitaine seulement. Une fois le smiley dessiné et appliqué au profil, marquez la demande comme traitée.</p></div>
+  ${open.map(t=>{const p=profiles.find(x=>x.id===t.pid);return `<div class="pcard"><b>${p?emoHTML(p.emoji)+' '+esc(dispName(p)):esc(t.name)}</b><span class="sub">${esc(fdate(t.at))}</span><p style="margin:4px 0">${esc(t.desc)}</p><div class="row"><button class="btn small" data-tdone="${esc(t.id)}">✅ Traitée</button></div></div>`}).join('')}</section>`}
+function ticketBadge(){const n=amOwner?tickets.filter(t=>t.status!=='done').length:0;return n?`<a class="iconbtn small tkbadge" href="#joueurs" title="${n} demande(s) de smiley à traiter">🎨<b>${n}</b></a>`:''}
 /* ===================== Joueurs et stats ===================== */
 function pkey(p){const k=profiles.find(x=>x.id===p.id)||profiles.find(x=>[x.name,x.nick].filter(Boolean).some(n=>n.toLowerCase()===String(p.name||'').toLowerCase()));return k?k.id:'n:'+String(p.name||'').toLowerCase()}
 /* palmarès d'un joueur : parties, victoires, titres reçus, dernières parties */
@@ -1799,6 +1856,7 @@ function renderPlayers(){
   const profs=profiles.slice().sort((a,b)=>a.name.localeCompare(b.name));
   const back=`<a class="btn ghost" href="#">${canWrite?'Revenir à la saisie':'Revenir à la partie'}</a><a class="btn ghost" href="#historique">Historique</a>`;
   let html=header('Joueurs et stats','');
+  html+=ticketsHTML();
   html+=`<section class="panel"><div><h2>Stats détaillées des parties de l'appli</h2><p class="sub">Le classement officiel des 5 saisons est dans l'onglet <a href="#tournoi">🏆 Tournoi</a>. Ici : ${S.games} partie(s) jouée(s) dans l'appli (article 8 : 1<sup>er</sup> +5, 2<sup>e</sup> +3, 3<sup>e</sup> +1, dernier −1). Les parties de moins de ${MIN_ROUNDS} manches ou hors ${MIN_P}–${MAX_P} pirates ne comptent pas.</p></div>
     ${S.list.length?`<div class="tablewrap"><table class="statgrid"><thead><tr><th>Joueur</th><th>Points</th><th>Parties</th><th>Victoires</th><th>Dernier</th><th>Moyenne</th><th>Record</th><th>Annonces réussies</th><th>☠ Pirates</th><th>🧜 Sirène</th><th>👻 Zéros</th></tr></thead><tbody>
     ${S.list.map(s=>`<tr><td>${emoHTML(s.emoji)} ${esc(s.name)}</td><td style="color:var(--brass);font-weight:700">${s.tp}</td><td>${s.games}</td><td>${s.wins}</td><td>${s.last}</td><td>${Math.round(s.pts/s.games)}</td><td>${s.best}</td><td>${s.bids?Math.round(100*s.exact/s.bids):0}%</td><td>${s.pir}</td><td>${s.mer}</td><td>${s.zero}</td></tr>`).join('')}
@@ -1806,10 +1864,12 @@ function renderPlayers(){
   html+=`<section class="panel"><div><h2>Profils enregistrés</h2><p class="sub">Chaque joueur d'une partie est enregistré ici, et vous pouvez aussi en ajouter à la main. Au départ d'une partie, il suffit de le toucher dans « Joueurs connus ».${canWrite?' Touchez l\'emoji pour le changer.':''}</p></div>
     ${canWrite?`<div class="profrow"><button class="emo" data-pick="__new" aria-label="Choisir l'emoji">${emoHTML(ui.newEmoji||'🦜')}</button><input type="text" id="newProf" placeholder="Nom du nouveau pirate" maxlength="20" autocomplete="off" value="${esc(ui.newProfName||'')}"><button class="btn primary" id="newProfGo">+ Ajouter</button></div>${ui.pick==='__new'?emojiPicker('__new'):''}`:''}
     ${profs.length?`<div style="display:flex;flex-direction:column;gap:8px">${profs.map(p=>`<div class="profrow"><button class="emo" ${canWrite?`data-pick="${esc(p.id)}"`:'disabled'}>${emoHTML(p.emoji)}</button>
-      ${canWrite?`<input type="text" data-prof="${esc(p.id)}" value="${esc(p.name)}" maxlength="20" autocomplete="off" title="Prénom" placeholder="Prénom"><input type="text" class="nick" data-nick="${esc(p.id)}" value="${esc(p.nick||'')}" maxlength="20" autocomplete="off" placeholder="Pseudo affiché en partie" title="Pseudo affiché pendant les parties"><input type="text" class="alias" data-alias="${esc(p.id)}" value="${esc((p.aliases||[]).join(', '))}" placeholder="Pseudos, séparés par des virgules" autocomplete="off">${ui.delProf===p.id?`<button class="btn danger small" data-delprof="${esc(p.id)}">Supprimer ?</button><button class="btn ghost small" data-delno="1">Non</button>`:`<button class="iconbtn small" data-delask="${esc(p.id)}" aria-label="Supprimer le profil" title="Supprimer le profil">🗑</button>`}`:`<b>${esc(dispName(p))}</b>${p.nick?` <span class="sub">(${esc(p.name)})</span>`:''}`}</div><details class="palmbox" data-palm="${esc(p.id)}" ${ui.palm===p.id?'open':''}><summary>📜 Palmarès de ${esc(dispName(p))}</summary>${palmHTML(p.id)}</details>${ui.pick===p.id?emojiPicker(p.id):''}`).join('')}</div>`:'<p class="sub">Aucun profil pour l\'instant.</p>'}
+      ${canWrite?`<input type="text" data-prof="${esc(p.id)}" value="${esc(p.name)}" maxlength="20" autocomplete="off" title="Prénom" placeholder="Prénom"><input type="text" class="nick" data-nick="${esc(p.id)}" value="${esc(p.nick||'')}" maxlength="20" autocomplete="off" placeholder="Pseudo affiché en partie" title="Pseudo affiché pendant les parties"><input type="text" class="alias" data-alias="${esc(p.id)}" value="${esc((p.aliases||[]).join(', '))}" placeholder="Pseudos, séparés par des virgules" autocomplete="off">${ui.delProf===p.id?`<button class="btn danger small" data-delprof="${esc(p.id)}">Supprimer ?</button><button class="btn ghost small" data-delno="1">Non</button>`:`<button class="iconbtn small" data-delask="${esc(p.id)}" aria-label="Supprimer le profil" title="Supprimer le profil">🗑</button>`}`:`<b>${esc(dispName(p))}</b>${p.nick?` <span class="sub">(${esc(p.name)})</span>`:''}`}</div><details class="palmbox" data-palm="${esc(p.id)}" ${ui.palm===p.id?'open':''}><summary>📜 Palmarès de ${esc(dispName(p))}${p.id===myPid()?' <span class="startpill">vous</span>':''}</summary>${palmHTML(p.id)}</details>${ui.pick===p.id?emojiPicker(p.id):''}`).join('')}</div>`:'<p class="sub">Aucun profil pour l\'instant.</p>'}
   </section>`;
   app.innerHTML=html;
   app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ui.pick=ui.pick===b.dataset.pick?null:b.dataset.pick;keepScroll(renderPlayers)});
+  app.querySelectorAll('[data-tdone]').forEach(b=>b.onclick=async()=>{const t=tickets.find(x=>x.id===b.dataset.tdone);if(!t)return;const n=Object.assign({},t,{status:'done',doneAt:new Date().toISOString()});tickets=tickets.map(x=>x.id===t.id?n:x);try{if(tickCol)await tickCol.doc(t.id).set(n)}catch(e){}keepScroll(renderPlayers)});
+  if(ui.palm&&ui.palmScroll!==ui.palm){ui.palmScroll=ui.palm;const d=app.querySelector(`[data-palm="${ui.palm}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'center'}),50)}
   const np=document.getElementById('newProf'); if(np) np.oninput=()=>{ui.newProfName=np.value};
   const addNew=()=>{const v=(np.value||'').trim();if(!v){np.focus();return}if(profiles.some(x=>x.name.toLowerCase()===v.toLowerCase())){toast(`⚠ ${v} existe déjà`);return}
     saveProfile(pl(v,ui.newEmoji||'🦜'));toast(`${ui.newEmoji||'🦜'} ${v} rejoint les profils`);ui.newProfName='';ui.newEmoji=null;ui.pick=null;keepScroll(renderPlayers)};
@@ -1938,8 +1998,7 @@ function renderParties(){
   const isLibre=t=>{const st=normalize(clone(t.data));return !st||(st.phase!=='game'&&(st.example||!st.players.length))};
   const hereLibre=list.some(t=>t.id===TID&&isLibre(t));
   for(let i=list.length-1;i>=0;i--)if(isLibre(list[i]))list.splice(i,1);
-  if(userApi&&typeof userApi.setName==='function')html+=`<section class="panel"><h2>✍️ Votre prénom sur cet appareil</h2><p class="sub">C'est le nom que voient les autres quand vous tenez ou demandez la plume. Modifiable à tout moment.</p>
-    <div class="row"><input type="text" id="myName" placeholder="Votre prénom" maxlength="24" autocomplete="off" value="${esc(ui.myNameDraft!=null?ui.myNameDraft:myName)}" style="flex:1;min-width:0"><button class="btn primary small" id="myNameGo">Enregistrer</button></div></section>`;
+  html+=whoPanelHTML();
   html+=`<section class="panel"><h2>Nouvelle partie en parallèle</h2><p class="sub">Chaque partie a sa propre table, sa plume, son journal et son écran TV. Chaque appareil choisit la partie qu'il suit.</p>
     <div class="row"><input type="text" id="newTable" placeholder="Nom (ex. Table du Caboulot)" maxlength="40" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary small" id="newTableGo">Créer et ouvrir</button></div><p class="sub" id="ntErr" hidden></p></section>
   <section class="panel"><h2>Parties ouvertes (${list.length})</h2>${list.length?'':`<p class="sub">Aucune partie en cours.${hereLibre?' La Table 1 est libre.':''}</p>${hereLibre&&canWrite?'<div class="row"><a class="btn primary small" href="#">✏️ Préparer une partie sur la Table 1</a></div>':''}`}<div style="display:flex;flex-direction:column;gap:10px">${list.map(t=>{
@@ -1954,6 +2013,7 @@ function renderParties(){
       ${ui.confirmDel===t.id?`<p class="sub">${st.rounds.length&&!fin?'La partie en cours sera archivée comme interrompue.':'Les parties terminées restent dans l\'historique.'}</p>`:''}</div>`}).join('')}</div></section>`;
   app.innerHTML=html;
   app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>selectTable(b.dataset.open));
+  {const wo=document.getElementById('whoOpen');if(wo)wo.onclick=()=>{who.mode='search';who.q='';openWho()};app.querySelectorAll('[data-mypalm]').forEach(a=>a.onclick=()=>{ui.palm=myPid()});}
   {const mi=document.getElementById('myName'),mg=document.getElementById('myNameGo');if(mi&&mg){mi.oninput=()=>{ui.myNameDraft=mi.value};const go=async()=>{const v=mi.value.trim().slice(0,24);if(!v){mi.focus();return}try{await userApi.setName(v);myName=v;ui.myNameDraft=null;if(penOn()&&pen&&(pen.uid===myId||(pen.req&&pen.req.uid===myId))){try{await penRef.update({nameAt:Date.now()})}catch(e){}}toast(`✍️ Vous êtes maintenant « ${v} »`)}catch(e){toast('Impossible d\'enregistrer le prénom.')}};mg.onclick=go;mi.onkeydown=e=>{if(e.key==='Enter')go()}}}
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ui.confirmDel=b.dataset.del;keepScroll(renderParties)});
   app.querySelectorAll('[data-delno]').forEach(b=>b.onclick=()=>{ui.confirmDel=null;keepScroll(renderParties)});

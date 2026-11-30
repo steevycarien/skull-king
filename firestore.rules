@@ -1,17 +1,33 @@
 rules_version = '2';
-// Carnet du Skull King : tout appareil connecté (anonymement) peut lire et écrire le carnet.
-// Chaque appareil ne peut écrire que son propre prénom dans users/.
+// Carnet du Skull King. Tout appareil connecté (anonymement) lit et écrit le carnet.
+// CODE_CAPITAINE est à remplacer par le vrai code dans la console Firebase (jamais dans ce dépôt public).
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
-   
-    match /games/{id}    { allow read: if signedIn(); allow write: if signedIn(); }
-    match /history/{id}  { allow read: if signedIn(); allow write: if signedIn(); }
-    match /profiles/{id} { allow read: if signedIn(); allow write: if signedIn(); }
+    function me(uid) { return signedIn() && request.auth.uid == uid; }
+    function captain() { return signedIn() && exists(/databases/$(db)/documents/captains/$(request.auth.uid)); }
+
+    match /games/{id}    { allow read, write: if signedIn(); }
+    match /history/{id}  { allow read, write: if signedIn(); }
+    match /profiles/{id} { allow read, write: if signedIn(); }
     match /users/{uid} {
       allow read: if signedIn();
-      allow write: if signedIn() && request.auth.uid == uid
-                   && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+      allow write: if me(uid) && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+    }
+    // Lien appareil -> profil de joueur.
+    match /devices/{uid} {
+      allow read: if signedIn();
+      allow write: if me(uid);
+    }
+    // Capitaines : créé seulement avec le bon code.
+    match /captains/{uid} {
+      allow read: if me(uid);
+      allow create, update: if me(uid) && request.resource.data.code == 'CODE_CAPITAINE';
+    }
+    // Demandes de smiley : tout le monde peut en créer une, seul le capitaine les lit et les traite.
+    match /tickets/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, update, delete: if captain();
     }
   }
 }
