@@ -165,6 +165,7 @@ body.desk .wrap{max-width:1240px}
 body.desk .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 .whobox{width:min(520px,100%)}.whobox input[type=text],.whobox textarea{width:100%;box-sizing:border-box}.whobox textarea{background:var(--deck2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;resize:vertical}.wholist{display:flex;flex-wrap:wrap;gap:6px}.whopick .picker{max-height:220px;overflow:auto}.tkbadge{position:relative;text-decoration:none}.tkbadge b{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:999px;font-size:.7rem;padding:1px 5px}
 .toast .cemo svg{width:1.4em;height:1.4em}.toast .ecombo{display:inline-flex;vertical-align:middle}.fxpop .fxt .ecombo,.fxpop .fxsub .ecombo{display:inline-flex;vertical-align:middle}.fxpop .fxt .cemo svg{width:1.4em;height:1.4em}.fxpop .fxsub .cemo svg{width:1.3em;height:1.3em}
+.yohobtn{width:100%;background:linear-gradient(#3a2a12,#22180a);border:2px solid var(--brass);color:var(--brass);font-family:var(--display,inherit);font-size:1.25rem;padding:12px}.fxpop.yoho .fxsub{white-space:pre-line;line-height:1.5}.fxpop.yoho{background:radial-gradient(circle,rgba(90,70,10,.55),rgba(5,12,16,.82))}
 .forgotlink{display:block;margin:0 0 8px auto;background:none;border:1px dashed var(--line);border-radius:999px;padding:5px 12px;color:var(--muted);font-size:.85rem}.forgotlink:hover{color:var(--brass);border-color:var(--brass)}.confirm.forgot{border-color:var(--brass);background:rgba(201,162,74,.08);margin-bottom:10px}
 .confirm{display:flex;flex-direction:column;gap:10px;border:1px solid var(--bad);border-radius:12px;padding:12px;background:rgba(239,123,107,.08)}
 .winner{text-align:center;padding:18px 14px}
@@ -626,7 +627,7 @@ function normalize(s){
   const legacyTV=players.length>=8?30:20;
   const rounds=(s.rounds||[]).map(r=>Array.isArray(r)?{entries:convArr(r,players),tv:legacyTV,starter:null}:{entries:r.entries||{},tv:r.tv||20,starter:r.starter||null,...(r.cards?{cards:r.cards}:{})});
   let draft=null;
-  if(s.draft){draft=Array.isArray(s.draft)?{entries:convArr(s.draft,players),last:false,starter:null,absent:{}}:{entries:s.draft.entries||{},last:!!s.draft.last,starter:s.draft.starter||null,absent:s.draft.absent||{},check:!!s.draft.check,fx:s.draft.fx&&s.draft.fx.k?{k:String(s.draft.fx.k),at:s.draft.fx.at||0,w:String(s.draft.fx.w||'').slice(0,40)}:null}}
+  if(s.draft){draft=Array.isArray(s.draft)?{entries:convArr(s.draft,players),last:false,starter:null,absent:{}}:{entries:s.draft.entries||{},last:!!s.draft.last,starter:s.draft.starter||null,absent:s.draft.absent||{},check:!!s.draft.check,bidsOk:!!s.draft.bidsOk,fx:s.draft.fx&&s.draft.fx.k?{k:String(s.draft.fx.k),at:s.draft.fx.at||0,w:String(s.draft.fx.w||'').slice(0,40)}:null}}
   return {v:2,phase:s.phase==='game'?'game':'setup',players,example:false,firstStarter:s.firstStarter||null,rounds,draft,
     editing:typeof s.editing==='number'?s.editing:null,ended:!!s.ended,gameId:s.gameId||null,startedAt:s.startedAt||null,treasurer:s.treasurer||null,name:String(s.name||'').slice(0,40),pen:s.pen&&s.pen.uid?{uid:String(s.pen.uid),at:s.pen.at||0}:null,stars:s.stars&&typeof s.stars==='object'?s.stars:{},penal:s.penal&&typeof s.penal==='object'?s.penal:{},penDone:!!s.penDone,log:Array.isArray(s.log)?s.log.slice(-300):[]};
 }
@@ -1012,8 +1013,13 @@ const CUSTOMS={
   festin:{e:'🍗',t:'Skull à la fin sert de festin !',sub:'Jouer le Skull King au dernier tour : sacrilège !'}
 };
 const LIVE={pir:{e:skIcon(),t:'Le Skull King frappe'},mer:{e:'🧜‍♀️',t:'La sirène prend le Skull King'}};
+function yohoFx(){const act=state.players.filter(p=>playing(p.id)),d=state.draft;if(!d)return;const sum=act.reduce((a,p)=>a+(d.entries[p.id].bid||0),0),c=cardsNow();
+  const verdict=sum===c?'Pile poil !':sum<c?'Ça va chuter 😂':`${sum-c} pli${sum-c>1?'s':''} de trop, ça va se battre !`;
+  fxShow('yoho','🏴‍☠️','Yo-ho-ho !',`Annonces faites : ${sum} pli${sum>1?'s':''} demandé${sum>1?'s':''} pour ${c}\n${verdict}`);try{bell()}catch(e){}}
+function yoho(){const d=state.draft;if(!d||d.bidsOk||state.editing!=null)return;d.bidsOk=true;d.fx={k:'yoho',at:Date.now()};addLog(`yo-ho-ho : annonces faites pour la manche ${state.rounds.length+1}`);save();yohoFx()}
 function playCustom(k,who){
   if(k==='emo'){animatePlayer(who,4500);return}
+  if(k==='yoho'){yohoFx();return}
   if(k==='pir'){fxShow('pir',skIcon('big'),'Le Skull King fait un carnage ! ☠️');chomp();return}
   if(k==='mer'){fxShow('mer','🧜‍♀️','La sirène a eu la peau du Skull King !');siren();return}
   if(k==='misdeal'){fxShow('cu-misdeal','🃏',`Fausse donne de ${who||'du distributeur'} !`,`Déshonneur sur ${who||'le distributeur'} · on redistribue les cartes`);whistle();setTimeout(wahwah,500);return}
@@ -1307,8 +1313,9 @@ function renderGame(){
   app.querySelectorAll('details[data-fold]').forEach(d=>d.addEventListener('toggle',()=>{ui.fold[d.dataset.fold]=d.open}));
 }
 /* commentaire sur les annonces : seulement quand des annonces sont posées et stables depuis quelques secondes */
+const YOHO=true;
 let bidSeen={k:null,at:0},bidTimer=0;const BID_SETTLE=5000;
-function bidsSettled(sum,tricks){const k=state.rounds.length+':'+sum;if(bidSeen.k!==k){bidSeen={k,at:Date.now()};clearTimeout(bidTimer);if(sum>0)bidTimer=setTimeout(()=>{if(state.phase==='game')softRender()},BID_SETTLE+100)}return tricks>0||(sum>0&&Date.now()-bidSeen.at>=BID_SETTLE)}
+function bidsSettled(sum,tricks){if(state.draft&&state.draft.bidsOk)return true;if(YOHO)return tricks>0;const k=state.rounds.length+':'+sum;if(bidSeen.k!==k){bidSeen={k,at:Date.now()};clearTimeout(bidTimer);if(sum>0)bidTimer=setTimeout(()=>{if(state.phase==='game')softRender()},BID_SETTLE+100)}return tricks>0||(sum>0&&Date.now()-bidSeen.at>=BID_SETTLE)}
 function roundCheck(rn,d,big){
   const r=cardsNow();
   const ids=state.players.filter(p=>playing(p.id)).map(p=>p.id);
@@ -1349,6 +1356,7 @@ function entryHTML(){
         ${mini('bid',p.id,e.bid,BID_MAX,'Annonce')}${mini('tricks',p.id,e.tricks,cardsNow(),'Plis gagnés')}<span class="qb"><button class="q ${hasSK(e)?'on':''}" data-qsk="${esc(p.id)}" aria-label="Skull King pour ${esc(p.name)}" title="Skull King">${skIcon()}${hasSK(e)?`<small>${e.pirates==null?'?':e.pirates}</small>`:''}</button><button class="q ${e.mermaid?'on':''}" data-qmer="${esc(p.id)}" aria-label="Sirène pour ${esc(p.name)}" title="Sirène">🧜‍♀️</button></span></div>`}).join('')}</div>
     ${roundCheck(r,d,false)}
     ${checking?`<div class="checkbar">🔎 Points affichés sur tous les écrans : vérifiez-les.</div>`:''}
+    ${YOHO&&!editing&&!d.bidsOk?`<div class="commitrow"><button class="btn yohobtn" id="yohoBtn">🏴‍☠️ Yo-ho-ho ! Annonces faites</button></div><p class="sub" style="margin:-4px 0 0;text-align:center">Touchez quand tout le monde a annoncé (ou saisissez directement les plis).</p>`:''}
     <div class="commitrow"><button class="btn primary ${checking?'confirm':''}" id="commit" ${ready?'':'disabled'}>${label}</button>${checking?'<button class="btn ghost" id="uncheck">✏️ Corriger</button>':''}</div>
     ${(()=>{const act=state.players.filter(x=>playing(x.id)),h=skHolder(d),skw=h&&h.kind==='pir'?h.id:(ui.skWho&&!(h&&h.kind==='mer')&&playing(ui.skWho)?ui.skWho:''),mw=h&&h.kind==='mer'?h.id:'',opt=v=>`<option value="">—</option>`+act.map(x=>`<option value="${esc(x.id)}" ${x.id===v?'selected':''}>${ptxt(x)}</option>`).join('');
       return `<div class="skline"><div class="skrow"><span class="sklbl">${skIcon()} Skull King</span><select id="skWho">${opt(skw)}</select>${skw?mini('pirates',skw,d.entries[skw].pirates,PIRATES_MAX,'Pirates'):''}</div>
@@ -1424,7 +1432,9 @@ function insertPlayer(p){setTimeout(()=>{if(treasLast())save()},0);setTimeout(()
   toast({html:`${emoHTML(p.emoji)} ${esc(p.name)} rejoint l'équipage`});
 }
 function bindGame(){
+  {const yb=document.getElementById('yohoBtn');if(yb)yb.onclick=()=>{yoho();keepScroll(renderGame)}}
   app.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{
+    if(YOHO&&b.dataset.step==='tricks'&&+b.dataset.dir>0&&state.draft&&!state.draft.bidsOk&&state.editing==null){state.draft.bidsOk=true;state.draft.fx={k:'yoho',at:Date.now()};addLog(`yo-ho-ho : annonces faites pour la manche ${state.rounds.length+1}`);yohoFx()}
     const f=b.dataset.step,id=b.dataset.p,dir=+b.dataset.dir,e=state.draft.entries[id],max=f==='pirates'?PIRATES_MAX:f==='bid'?BID_MAX:cardsNow();
     if(f==='pirates'&&dir>0){const h=skHolder(state.draft);
       if(h&&!(h.id===id&&h.kind==='pir')){alertSK(h);return}
@@ -1879,7 +1889,11 @@ function renderPlayers(){
     ${profs.length?`<div style="display:flex;flex-direction:column;gap:8px">${profs.map(p=>`<div class="profrow"><button class="emo" ${canWrite?`data-pick="${esc(p.id)}"`:'disabled'}>${emoHTML(p.emoji)}</button>
       ${canWrite?`<input type="text" data-prof="${esc(p.id)}" value="${esc(p.name)}" maxlength="20" autocomplete="off" title="Prénom" placeholder="Prénom"><input type="text" class="nick" data-nick="${esc(p.id)}" value="${esc(p.nick||'')}" maxlength="20" autocomplete="off" placeholder="Pseudo affiché en partie" title="Pseudo affiché pendant les parties"><input type="text" class="alias" data-alias="${esc(p.id)}" value="${esc((p.aliases||[]).join(', '))}" placeholder="Pseudos, séparés par des virgules" autocomplete="off">${ui.delProf===p.id?`<button class="btn danger small" data-delprof="${esc(p.id)}">Supprimer ?</button><button class="btn ghost small" data-delno="1">Non</button>`:`<button class="iconbtn small" data-delask="${esc(p.id)}" aria-label="Supprimer le profil" title="Supprimer le profil">🗑</button>`}`:`<b>${esc(dispName(p))}</b>${p.nick?` <span class="sub">(${esc(p.name)})</span>`:''}`}</div><details class="palmbox" data-palm="${esc(p.id)}" ${ui.palm===p.id?'open':''}><summary>📜 Palmarès de ${esc(dispName(p))}${p.id===myPid()?' <span class="startpill">vous</span>':''}</summary>${palmHTML(p.id)}</details>${ui.pick===p.id?emojiPicker(p.id):''}`).join('')}</div>`:'<p class="sub">Aucun profil pour l\'instant.</p>'}
   </section>`;
+  if(userApi&&typeof userApi.becomeCaptain==='function'&&!amOwner)html+=ui.capOpen?`<section class="panel"><h2>⚓ Devenir capitaine</h2><div class="row"><input type="password" id="capCode" placeholder="Code capitaine" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary small" id="capGo">Valider</button><button class="btn ghost small" id="capNo">Annuler</button></div></section>`:`<p style="text-align:center"><button class="forgotlink" id="capOpen" style="margin:0 auto">⚓ Capitaine</button></p>`;
   app.innerHTML=html;
+  {const $=id=>document.getElementById(id);if($('capOpen'))$('capOpen').onclick=()=>{ui.capOpen=true;keepScroll(renderPlayers);setTimeout(()=>{const c=$('capCode');if(c)c.focus()},50)};if($('capNo'))$('capNo').onclick=()=>{ui.capOpen=false;keepScroll(renderPlayers)};
+   const go=async()=>{const v=($('capCode').value||'').trim();if(!v)return;let ok=false;try{ok=await userApi.becomeCaptain(v)}catch(e){}if(ok){amOwner=true;ui.capOpen=false;toast('⚓ Vous êtes capitaine');softRender()}else{toast('Code incorrect');$('capCode').select()}};
+   if($('capGo'))$('capGo').onclick=go;if($('capCode'))$('capCode').onkeydown=e=>{if(e.key==='Enter')go()}}
   app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ui.pick=ui.pick===b.dataset.pick?null:b.dataset.pick;keepScroll(renderPlayers)});
   app.querySelectorAll('[data-tdone]').forEach(b=>b.onclick=async()=>{const t=tickets.find(x=>x.id===b.dataset.tdone);if(!t)return;const n=Object.assign({},t,{status:'done',doneAt:new Date().toISOString()});tickets=tickets.map(x=>x.id===t.id?n:x);try{if(tickCol)await tickCol.doc(t.id).set(n)}catch(e){}keepScroll(renderPlayers)});
   if(ui.palm&&ui.palmScroll!==ui.palm){ui.palmScroll=ui.palm;const d=app.querySelector(`[data-palm="${ui.palm}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'center'}),50)}
