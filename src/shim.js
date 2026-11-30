@@ -162,6 +162,15 @@ async function use(name) {
       id: async () => uid,
       isOwner: async () => captain,
       can: async () => true,
+      // Spécifique au site public : lire / changer le prénom de cet appareil à tout moment.
+      name: async () => lsGet(LS_NAME) || '',
+      async setName(n) {
+        n = String(n || '').trim().slice(0, 24);
+        if (!n) return false;
+        lsSet(LS_NAME, n); await publishName(fs, uid, n);
+        try { window.dispatchEvent(new CustomEvent('skull-name', { detail: { uid, name: n } })); } catch (e) {}
+        return true;
+      },
       async profiles(ids) {
         const out = {};
         await Promise.all((ids || []).slice(0, 64).map(async (id) => {
