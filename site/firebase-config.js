@@ -8,5 +8,5 @@ window.SKULL_FIREBASE = {
   messagingSenderId: "994536847040",
   appId: "1:994536847040:web:69ae7a72db028218059f25",
   // Empreinte SHA-256 du code capitaine (ouvrir le site avec ?capitaine=CODE une fois sur ton téléphone).
-  captainCodeSha256: ""
+  captainCodeSha256: "dc3c92eb6736673bc3f865b15627f47076a4b6573575af9e105ba62f5340716c"
 };
