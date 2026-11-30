@@ -153,6 +153,7 @@ tr.tot td{font-weight:700;color:var(--brass)}
 .rules ul{margin:6px 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:3px}
 .rules b{color:var(--ink)}
 details summary{cursor:pointer;font-weight:600;color:var(--ink)}
+#statsBox>summary{font-family:var(--display,inherit);font-size:1.25rem}
 details.pcard summary{font-weight:400}
 .segs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg{border:0;background:transparent;padding:8px 12px;font-size:.9rem;color:var(--muted)}
@@ -1932,10 +1933,11 @@ function renderPlayers(){
   const back=`<a class="btn ghost" href="#">${canWrite?'Revenir à la saisie':'Revenir à la partie'}</a><a class="btn ghost" href="#historique">Historique</a>`;
   let html=header('Joueurs et stats','');
   html+=ticketsHTML();
-  html+=`<section class="panel"><div><h2>Stats détaillées des parties de l'appli</h2><p class="sub">Le classement officiel des 5 saisons est dans l'onglet <a href="#tournoi">🏆 Tournoi</a>. Ici : ${S.games} partie(s) jouée(s) dans l'appli (article 8 : 1<sup>er</sup> +5, 2<sup>e</sup> +3, 3<sup>e</sup> +1, dernier −1). Les parties de moins de ${MIN_ROUNDS} manches ou hors ${MIN_P}–${MAX_P} pirates ne comptent pas.</p></div>
+  html+=whoPanelHTML();
+  html+=`<section class="panel"><details id="statsBox" ${ui.statsOpen?'open':''}><summary>📊 Stats détaillées des parties de l'appli</summary><div><p class="sub">Le classement officiel des 5 saisons est dans l'onglet <a href="#tournoi">🏆 Tournoi</a>. Ici : ${S.games} partie(s) jouée(s) dans l'appli (article 8 : 1<sup>er</sup> +5, 2<sup>e</sup> +3, 3<sup>e</sup> +1, dernier −1). Les parties de moins de ${MIN_ROUNDS} manches ou hors ${MIN_P}–${MAX_P} pirates ne comptent pas.</p></div>
     ${S.list.length?`<div class="tablewrap"><table class="statgrid"><thead><tr><th>Joueur</th><th>Points</th><th>Parties</th><th>Victoires</th><th>Dernier</th><th>Moyenne</th><th>Record</th><th>Annonces réussies</th><th>☠ Pirates</th><th>🧜 Sirène</th><th>👻 Zéros</th></tr></thead><tbody>
     ${S.list.map(s=>`<tr><td>${emoHTML(s.emoji)} ${esc(s.name)}</td><td style="color:var(--brass);font-weight:700">${s.tp}</td><td>${s.games}</td><td>${s.wins}</td><td>${s.last}</td><td>${Math.round(s.pts/s.games)}</td><td>${s.best}</td><td>${s.bids?Math.round(100*s.exact/s.bids):0}%</td><td>${s.pir}</td><td>${s.mer}</td><td>${s.zero}</td></tr>`).join('')}
-    </tbody></table></div>`:'<p class="sub">Les stats apparaîtront après la première partie terminée.</p>'}</section>`;
+    </tbody></table></div>`:'<p class="sub">Les stats apparaîtront après la première partie terminée.</p>'}</details></section>`;
   html+=`<section class="panel"><div><h2>Profils enregistrés</h2><p class="sub">Chaque joueur d'une partie est enregistré ici, et vous pouvez aussi en ajouter à la main. Au départ d'une partie, il suffit de le toucher dans « Joueurs connus ».${canWrite?' Touchez l\'emoji pour le changer.':''}</p></div>
     ${canWrite?`<div class="profrow"><button class="emo" data-pick="__new" aria-label="Choisir l'emoji">${emoHTML(ui.newEmoji||'🦜')}</button><input type="text" id="newProf" placeholder="Nom du nouveau pirate" maxlength="20" autocomplete="off" value="${esc(ui.newProfName||'')}"><button class="btn primary" id="newProfGo">+ Ajouter</button></div>${ui.pick==='__new'?emojiPicker('__new'):''}`:''}
     ${profs.length?`<div style="display:flex;flex-direction:column;gap:8px">${profs.map(p=>`<div class="profrow"><button class="emo" ${canWrite?`data-pick="${esc(p.id)}"`:'disabled'}>${emoHTML(p.emoji)}</button>
@@ -1943,6 +1945,8 @@ function renderPlayers(){
   </section>`;
   if(userApi&&typeof userApi.becomeCaptain==='function'&&!amOwner)html+=ui.capOpen?`<section class="panel"><h2>⚓ Devenir capitaine</h2><div class="row"><input type="password" id="capCode" placeholder="Code capitaine" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary small" id="capGo">Valider</button><button class="btn ghost small" id="capNo">Annuler</button></div></section>`:`<p style="text-align:center"><button class="forgotlink" id="capOpen" style="margin:0 auto">⚓ Capitaine</button></p>`;
   app.innerHTML=html;
+  {const sb=document.getElementById('statsBox');if(sb)sb.ontoggle=()=>{ui.statsOpen=sb.open}}
+  {const wo=document.getElementById('whoOpen');if(wo)wo.onclick=()=>{who.mode='search';who.q='';openWho()}}
   {const $=id=>document.getElementById(id);if($('capOpen'))$('capOpen').onclick=()=>{ui.capOpen=true;keepScroll(renderPlayers);setTimeout(()=>{const c=$('capCode');if(c)c.focus()},50)};if($('capNo'))$('capNo').onclick=()=>{ui.capOpen=false;keepScroll(renderPlayers)};
    const go=async()=>{const v=($('capCode').value||'').trim();if(!v)return;let ok=false;try{ok=await userApi.becomeCaptain(v)}catch(e){}if(ok){amOwner=true;ui.capOpen=false;toast('⚓ Vous êtes capitaine');softRender()}else{toast('Code incorrect');$('capCode').select()}};
    if($('capGo'))$('capGo').onclick=go;if($('capCode'))$('capCode').onkeydown=e=>{if(e.key==='Enter')go()}}
