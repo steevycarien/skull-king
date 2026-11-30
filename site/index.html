@@ -1110,7 +1110,7 @@ function renderSetup(){
       ${named.length?`<div class="chips">${named.map(p=>`<button class="chip tchip ${T&&T.id===p.id?'on':''}" data-treas="${esc(p.id)}">${pname(p)}${T&&T.id===p.id?' 💰':''}</button>`).join('')}</div>`:'<p class="sub" style="margin:0">Ajoutez d\'abord les joueurs ci-dessus.</p>'}
       ${T?`<div class="treasok">✅ ${pname(T)} est le trésorier</div>`:'<div class="treastodo">👆 Touchez le trésorier pour continuer</div>'}</div>`})()}
     ${P.length<MIN_P||P.length>MAX_P?`<div class="check warn">Règlement du Domaine : de ${MIN_P} à ${MAX_P} pirates. Avec ${P.length}, la partie ne comptera pas pour le tournoi.</div>`:''}
-    <button class="btn primary" id="start">Lever l'ancre (10 manches max)</button>
+    <button class="btn primary" id="start">Lever l'ancre</button>
     <p class="sub" id="err" hidden></p>
   </section>
   ${tvHint()}
