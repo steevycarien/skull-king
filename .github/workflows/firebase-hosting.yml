@@ -12,7 +12,8 @@ jobs:
         id: key
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: if [ -n "$SA" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "Clé FIREBASE_SERVICE_ACCOUNT absente : publication Firebase ignorée."; fi
+        run: |
+          if [ -n "$SA" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "Cle FIREBASE_SERVICE_ACCOUNT absente, publication Firebase ignoree."; fi
       - if: steps.key.outputs.ok == '1'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
