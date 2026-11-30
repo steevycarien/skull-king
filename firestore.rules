@@ -1,0 +1,17 @@
+rules_version = '2';
+// Carnet du Skull King : tout appareil connecté (anonymement) peut lire et écrire le carnet.
+// Chaque appareil ne peut écrire que son propre prénom dans users/.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+   
+    match /games/{id}    { allow read: if signedIn(); allow write: if signedIn(); }
+    match /history/{id}  { allow read: if signedIn(); allow write: if signedIn(); }
+    match /profiles/{id} { allow read: if signedIn(); allow write: if signedIn(); }
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid
+                   && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+    }
+  }
+}
