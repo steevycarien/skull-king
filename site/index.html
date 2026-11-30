@@ -164,6 +164,7 @@ body.desk .wrap{max-width:1240px}
 .desk4{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.desk4>.col:empty{display:none}
 .deskgrid .col,.desk4 .col{display:flex;flex-direction:column;gap:18px;min-width:0}
 body.desk .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.forgotlink{display:block;margin:0 0 8px auto;background:none;border:1px dashed var(--line);border-radius:999px;padding:5px 12px;color:var(--muted);font-size:.85rem}.forgotlink:hover{color:var(--brass);border-color:var(--brass)}.confirm.forgot{border-color:var(--brass);background:rgba(201,162,74,.08);margin-bottom:10px}
 .confirm{display:flex;flex-direction:column;gap:10px;border:1px solid var(--bad);border-radius:12px;padding:12px;background:rgba(239,123,107,.08)}
 .winner{text-align:center;padding:18px 14px}
 .winner .big{font-family:var(--display);font-size:2.2rem;color:var(--brass);line-height:1.1}
@@ -1046,6 +1047,7 @@ function remoteEffects(a,b){
   {const sa=a.stars||{},sb=b.stars||{},up=b.players.find(p=>(sb[p.id]||0)>(sa[p.id]||0));if(up){starFx(up,sb[up.id]);return}}
   if(b.penDone&&!a.penDone){penFx(b);return}
   if(b.rounds.length>a.rounds.length){const fin=b.ended||b.rounds.length>=ROUNDS;celebrate(a.rounds.length,fin)}
+  else if(b.ended&&!a.ended&&b.rounds.length===a.rounds.length){celebrate(b.rounds.length-1,true)}
   else if(b.rounds.length===a.rounds.length&&a.draft&&b.draft&&a.editing==null&&b.editing==null){
     const fa=a.draft.fx,fb=b.draft.fx;
     if(fb&&(!fa||fa.at!==fb.at)) playCustom(fb.k,fb.w);
@@ -1324,6 +1326,7 @@ function entryHTML(){
     :`Plis manquants : ${missT} joueur${missT>1?'s':''}`;
   return `<section class="panel">
     ${editing?`<div class="editing">Correction de la manche ${r}. <button class="bonusToggle" id="cancelEdit" style="color:inherit">Abandonner</button></div>`:''}
+    ${!editing&&state.rounds.length&&!isFinished()?(ui.forgotEnd?`<div class="confirm forgot"><b>🏁 Terminer la partie après la manche ${state.rounds.length} ?</b><span class="sub">Pour le cas où le dernier tour a été annoncé à l'oral sans cocher la case. La partie s'arrête et s'enregistre avec ${state.rounds.length} manche${state.rounds.length>1?'s':''}, exactement comme une fin normale${state.rounds.length<MIN_ROUNDS?` (moins de ${MIN_ROUNDS} manches : elle ne comptera pas pour le tournoi)`:''}. La manche en cours de saisie est abandonnée.</span><div class="row"><button class="btn primary" id="forgotYes">Oui, terminer et voir le résultat</button><button class="btn ghost" id="forgotNo">Annuler</button></div></div>`:`<button class="forgotlink" id="forgotEnd">🏁 On a oublié de cocher « Dernier tour » ? Terminer après la manche ${state.rounds.length}</button>`):''}
     <div id="entryTop"><div class="mhead"><h2 style="margin:0">Manche ${r} · ${cardsNow()} carte${cardsNow()>1?'s':''}</h2>${editing?'':`<label class="lastToggle ${d.last?'on':''}" title="Dernier tour proclamé avant les annonces : la partie s'arrête et s'enregistre après cette manche"><input type="checkbox" id="lastR" ${d.last?'checked':''}><span>🏁 Dernier tour${r<MIN_ROUNDS?' <small style="color:var(--warn);font-weight:400">(non comptée)</small>':''}</span></label>`}</div>${editing?'':`<p class="sub ${pById(state.treasurer)?'':'treasmiss'}" style="margin:2px 0 0">💰 Trésorier : <select id="trSel" class="stsel" aria-label="Trésorier"><option value="">—</option>${state.players.map(x=>`<option value="${esc(x.id)}" ${x.id===state.treasurer?'selected':''}>${ptxt(x)}</option>`).join('')}</select> <span style="font-size:.8em">toujours en dernier</span></p>`}<p class="sub" style="margin:2px 0 0">Commence : ${editing?`<b style="color:var(--brass)">${pname(pById(st))}</b>`:`<select id="stSel" class="stsel" aria-label="Qui commence cette manche">${state.players.filter(x=>playing(x.id)).map(x=>`<option value="${esc(x.id)}" ${x.id===st?'selected':''}>${ptxt(x)}</option>`).join('')}</select>`} · Distribue : ${pname(pById(dealer))}</p></div>
     <div class="rows"><div class="rhead"><span></span><span>Annonce</span><span>Plis</span><span>Bonus</span></div>${state.players.map((p,i)=>{
       const e=d.entries[p.id], isOn=playing(p.id);
@@ -1479,6 +1482,9 @@ function bindGame(){
     state=Object.assign(freshSetup(),{players:keep,example:false,firstStarter:null,log:[],name:state.name||''}); addLog('lance une nouvelle partie'); save(); render(); window.scrollTo(0,0)});
   on('endNow',()=>{ui.confirmEnd=true;ui.confirmReset=false;keepScroll(renderGame)});
   on('endNo',()=>{ui.confirmEnd=false;keepScroll(renderGame)});
+  on('forgotEnd',()=>{ui.forgotEnd=true;keepScroll(renderGame)});
+  on('forgotNo',()=>{ui.forgotEnd=false;keepScroll(renderGame)});
+  on('forgotYes',()=>{ui.forgotEnd=false;state.ended=true;state.draft=null;addLog(`termine la partie après la manche ${state.rounds.length} (dernier tour annoncé à l'oral)`);archive(true);save();celebrate(state.rounds.length-1,true);renderGame();window.scrollTo({top:0,behavior:'smooth'})});
   on('endYes',()=>{ui.confirmEnd=false;state.ended=true;state.draft=null;archive(true);save();celebrate(state.rounds.length,true);renderGame();window.scrollTo({top:0,behavior:'smooth'});if(!penPending())setTimeout(()=>openExport(currentGameForExport()),2500)});
   app.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{const id=b.dataset.star,p=pById(id);state.stars=state.stars||{};state.stars[id]=(state.stars[id]||0)+1;addLog(`💩 étoile pour ${p?p.name:'?'} (${state.stars[id]})`);save();keepScroll(renderGame);if(p)starFx(p,state.stars[id])});
   app.querySelectorAll('[data-unstar]').forEach(b=>b.onclick=()=>{const id=b.dataset.unstar,p=pById(id);state.stars=state.stars||{};state.stars[id]=Math.max(0,(state.stars[id]||0)-1);addLog(`retire une étoile à ${p?p.name:'?'} (${state.stars[id]})`);save();keepScroll(renderGame)});
