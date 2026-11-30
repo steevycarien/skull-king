@@ -165,6 +165,7 @@ body.desk .wrap{max-width:1240px}
 .deskgrid .col,.desk4 .col{display:flex;flex-direction:column;gap:18px;min-width:0}
 body.desk .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 .whobox{width:min(520px,100%)}.whobox input[type=text],.whobox textarea{width:100%;box-sizing:border-box}.whobox textarea{background:var(--deck2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;resize:vertical}.wholist{display:flex;flex-wrap:wrap;gap:6px}.whopick .picker{max-height:220px;overflow:auto}.tkbadge{position:relative;text-decoration:none}.tkbadge b{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:999px;font-size:.7rem;padding:1px 5px}
+.toast .cemo svg{width:1.4em;height:1.4em}.toast .ecombo{display:inline-flex;vertical-align:middle}.fxpop .fxt .ecombo,.fxpop .fxsub .ecombo{display:inline-flex;vertical-align:middle}.fxpop .fxt .cemo svg{width:1.4em;height:1.4em}.fxpop .fxsub .cemo svg{width:1.3em;height:1.3em}
 .forgotlink{display:block;margin:0 0 8px auto;background:none;border:1px dashed var(--line);border-radius:999px;padding:5px 12px;color:var(--muted);font-size:.85rem}.forgotlink:hover{color:var(--brass);border-color:var(--brass)}.confirm.forgot{border-color:var(--brass);background:rgba(201,162,74,.08);margin-bottom:10px}
 .confirm{display:flex;flex-direction:column;gap:10px;border:1px solid var(--bad);border-radius:12px;padding:12px;background:rgba(239,123,107,.08)}
 .winner{text-align:center;padding:18px 14px}
@@ -966,7 +967,7 @@ function ready(){if(!soundOn())return false;try{actx=actx||new (window.AudioCont
 function bell(){if(!ready())return;const t=actx.currentTime;[0,.45].forEach(d=>{tone(1046,t+d,1.6,'sine',.18);tone(2093,t+d,.9,'sine',.06);tone(523,t+d,1.2,'triangle',.05)})}
 function cannon(t){const n=actx.sampleRate*1.2,b=actx.createBuffer(1,n,actx.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=actx.createBufferSource();s.buffer=b;const f=actx.createBiquadFilter();f.type='lowpass';f.frequency.value=380;const g=actx.createGain();g.gain.value=.9;s.connect(f).connect(g).connect(OUT());s.start(t)}
 function fanfare(){if(!ready())return;const t=actx.currentTime;cannon(t);[392,523,659,784,659,784,1046].forEach((f,i)=>tone(f,t+.5+i*.16,i===6?1.2:.3,'square',.07))}
-function toast(msg){const old=document.querySelector('.toast');if(old)old.remove();const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function toast(msg){const old=document.querySelector('.toast');if(old)old.remove();const d=document.createElement('div');d.className='toast';if(msg&&msg.html!=null)d.innerHTML=msg.html;else d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function confetti(){
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   let c=document.getElementById('fx'); if(!c){c=document.createElement('canvas');c.id='fx';document.body.appendChild(c)}
@@ -1027,12 +1028,12 @@ function whistle(){if(!ready())return;const t=actx.currentTime;[0,.28].forEach(d
 function thunder(){if(!ready())return;const t=actx.currentTime,n=actx.sampleRate*2.5,b=actx.createBuffer(1,n,actx.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++){const k=i/n;c[i]=(Math.random()*2-1)*(k<.02?1:Math.pow(1-k,2)*.8)}const s=actx.createBufferSource();s.buffer=b;const f=actx.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(3000,t);f.frequency.exponentialRampToValueAtTime(150,t+.4);const g=actx.createGain();g.gain.value=1;s.connect(f).connect(g).connect(OUT());s.start(t)}
 function laugh(){if(!ready())return;const t=actx.currentTime;[0,1,2,3,4].forEach(i=>{tone(620-i*45,t+i*.17,.14,'triangle',.14);tone(310-i*22,t+i*.17,.14,'square',.04)});tone(180,t+.95,.5,'sawtooth',.06)}
 function fxShow(kind,emoji,text,sub){
-  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){toast(text);return}
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){toast(text&&text.html!=null?text.txt:text);return}
   const old=document.querySelector('.fxpop'); if(old) old.remove();
   const d=document.createElement('div'); d.className='fxpop '+kind;
   d.innerHTML=`<div class="fxe">${emoji}</div><div class="fxt"></div>${kind==='pir'?'<div class="fxsub">🏴‍☠️🏴‍☠️🏴‍☠️</div>':kind==='mer'?'<div class="fxsub">🌊👑🌊</div>':'<div class="fxsub">🫧 🫧 🫧</div>'}`;
-  d.querySelector('.fxt').textContent=text;
-  if(sub){const sd=d.querySelector('.fxsub');sd.textContent=sub;sd.classList.add('txt')}
+  if(text&&text.html!=null)d.querySelector('.fxt').innerHTML=text.html;else d.querySelector('.fxt').textContent=text;
+  if(sub){const sd=d.querySelector('.fxsub');if(sub.html!=null)sd.innerHTML=sub.html;else sd.textContent=sub;sd.classList.add('txt')}
   document.body.appendChild(d);
   setTimeout(()=>d.remove(),kind==='mer'||kind.startsWith('cu-')?4200:kind.includes('skin')?2300:2800);
 }
@@ -1143,7 +1144,7 @@ function renderSetup(){
   app.querySelectorAll('[data-known]').forEach(b=>b.onclick=()=>{const k=profiles.find(x=>x.id===b.dataset.known);if(k){setTimeout(()=>animatePlayer(k.id,4500),100);ui.kq='';if(state.example){state.players=[];state.example=false}addBeforeTreas({id:k.id,name:dispName(k),emoji:k.emoji});save();keepScroll(renderSetup)}});
   bindSeatDrag(()=>keepScroll(renderSetup));
   bindKSearch();
-  app.querySelectorAll('[data-treas]').forEach(b=>b.onclick=()=>{const id=b.dataset.treas,was=state.treasurer;state.treasurer=was===id?null:id;treasLast();save();keepScroll(renderSetup);const t=pById(state.treasurer);if(t){fxShow('cu-treas','💰',`${emoTxt(t.emoji)} ${t.name} est le trésorier !`,'Il tient le téléphone · il passe en dernier de la liste');bell();animatePlayer(t.id,4500)}});
+  app.querySelectorAll('[data-treas]').forEach(b=>b.onclick=()=>{const id=b.dataset.treas,was=state.treasurer;state.treasurer=was===id?null:id;treasLast();save();keepScroll(renderSetup);const t=pById(state.treasurer);if(t){fxShow('cu-treas','💰',{html:`${emoHTML(t.emoji)} ${esc(t.name)} est le trésorier !`,txt:`${emoTxt(t.emoji)} ${t.name} est le trésorier !`},'Il tient le téléphone · il passe en dernier de la liste');bell();animatePlayer(t.id,4500)}});
   document.getElementById('add').onclick=()=>{const np=pl('');addBeforeTreas(np);save();renderSetup();const l=document.getElementById('pn'+state.players.findIndex(p=>p.id===np.id));l&&l.focus()};
   document.getElementById('start').onclick=()=>{
     const err=document.getElementById('err');
@@ -1225,8 +1226,8 @@ function tribunalHTML(){
       <label class="penin">−<input type="number" inputmode="numeric" min="0" step="5" value="${v}" data-penval="${esc(p.id)}"> pts</label></span></div>`}).join('')}
     <button class="btn primary" id="penApply">⚖️ Appliquer la sentence</button></section>`;
 }
-function starFx(p,n){animatePlayer(p.id,5000);fxShow('star','💩',`${emoTxt(p.emoji)} ${p.name} écope d'une étoile !`,`Pénalité potentielle : −${STAR_PTS} pts\n${'💩'.repeat(Math.min(n,10))} ${n} étoile${n>1?'s':''} au compteur`);whistle()}
-function penFx(g){const P=g.players.filter(p=>(g.penal||{})[p.id]);P.forEach(p=>animatePlayer(p.id,6000));fxShow('cu-pen','⚖️','La sentence est tombée !',P.length?P.map(p=>`${emoTxt(p.emoji)} ${p.name} −${g.penal[p.id]}`).join(' · '):'Tout le monde est gracié !');thunder()}
+function starFx(p,n){animatePlayer(p.id,5000);fxShow('star','💩',{html:`${emoHTML(p.emoji)} ${esc(p.name)} écope d'une étoile !`,txt:`${emoTxt(p.emoji)} ${p.name} écope d'une étoile !`},`Pénalité potentielle : −${STAR_PTS} pts\n${'💩'.repeat(Math.min(n,10))} ${n} étoile${n>1?'s':''} au compteur`);whistle()}
+function penFx(g){const P=g.players.filter(p=>(g.penal||{})[p.id]);P.forEach(p=>animatePlayer(p.id,6000));fxShow('cu-pen','⚖️','La sentence est tombée !',P.length?{html:P.map(p=>`${emoHTML(p.emoji)} ${esc(p.name)} −${g.penal[p.id]}`).join(' · ')}:'Tout le monde est gracié !');thunder()}
 function winnerHTML(){
   const rk=rankingOf(state), top=rk.slice(0,3);
   const podium=top.length>=2?`<div class="podium">${[top[1],top[0],top[2]].map((o,k)=>o?`<div><span class="e">${emoHTML(o.p.emoji,o.p.id)}</span><span class="who">${esc(o.p.name)}</span><span class="tab">${o.t} pts</span><span class="blk" style="height:${[70,110,50][k]}px">${[2,1,3][k]}</span></div>`:'<div></div>').join('')}</div>`:'';
@@ -1422,7 +1423,7 @@ function insertPlayer(p){setTimeout(()=>{if(treasLast())save()},0);setTimeout(()
   const started=state.players.some(x=>x.id!==p.id&&d.entries[x.id]&&(d.entries[x.id].bid||d.entries[x.id].tricks));
   if(started) d.absent[p.id]=true;
   addLog(`ajoute ${p.name} à la table`); saveProfile(p); ui.adding=false; ui.addName=''; ui.addEmoji=null; ui.pick=null; save(); render();
-  toast(`${emoTxt(p.emoji)} ${p.name} rejoint l'équipage`);
+  toast({html:`${emoHTML(p.emoji)} ${esc(p.name)} rejoint l'équipage`});
 }
 function bindGame(){
   app.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{
@@ -1695,7 +1696,7 @@ async function linkMe(pid){const p=profiles.find(x=>x.id===pid);devices[myId]={p
   try{if(devCol)await devCol.doc(myId).set({pid,at:Date.now()})}catch(e){toast('Lien non enregistré : vérifiez la connexion.')}
   if(p&&userApi&&typeof userApi.setName==='function'){try{await userApi.setName(dispName(p).slice(0,24));myName=dispName(p)}catch(e){}}
   if(penOn()&&pen&&(pen.uid===myId||(pen.req&&pen.req.uid===myId))){try{await penRef.update({nameAt:Date.now()})}catch(e){}}
-  closeWho();setTimeout(()=>{autoTreasGame()},300);toast(`${p?emoTxt(p.emoji):''} Bienvenue à bord, ${p?dispName(p):''} !`);softRender()}
+  closeWho();setTimeout(()=>{autoTreasGame()},300);toast({html:`${p?emoHTML(p.emoji):''} Bienvenue à bord, ${p?esc(dispName(p)):''} !`});softRender()}
 function bindWho(){const o=document.getElementById('whoOv');if(!o)return;const $=id=>o.querySelector('#'+id);
   o.onclick=e=>{if(e.target===o){closeWho()}};
   if($('whoQ'))$('whoQ').oninput=e=>{who.q=e.target.value;const L=o.querySelector('.wholist');const M=whoMatches();L.innerHTML=M.map(p=>`<button class="chip" data-whopick="${esc(p.id)}">${emoHTML(p.emoji)} ${esc(p.name)}${p.nick?` <small class="sub">« ${esc(p.nick)} »</small>`:''}</button>`).join('');L.querySelectorAll('[data-whopick]').forEach(b=>b.onclick=()=>linkMe(b.dataset.whopick));const nb=$('whoNew');if(!!who.q.trim()!==!!nb)paintWho();else if(nb)nb.textContent=`＋ Je ne suis pas dans la liste : créer « ${who.q.trim()} »`};
