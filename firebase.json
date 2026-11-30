@@ -3,6 +3,7 @@
     "rules": "firestore.rules"
   },
   "hosting": {
+    "site": "skull-king-art",
     "public": "site",
     "ignore": [
       "firebase.json",
