@@ -692,7 +692,7 @@ function penBar(){
 function penIconHTML(){if(!penOn())return '<span id="penIcon"></span>';const h=penHolder(),mine=h===myId,t=mine?'Vous tenez la plume : vous seul pouvez saisir. Touchez pour la rendre.':!h?'Personne ne tient la plume. Touchez pour la prendre et saisir.':`${nameOf(h)} tient la plume : vous êtes en lecture seule.`;
   return `<button class="iconbtn small penicon ${mine?'mine':h?'other':'free'}" id="penIcon" title="${esc(t)}" aria-label="${esc(t)}">✒️</button>`}
 function paintPen(){const w=document.getElementById('penwrap');if(w){w.outerHTML=penBar()}const i=document.getElementById('penIcon');if(i)i.outerHTML=penIconHTML();bindPen()}
-async function penSet(d){pen=d;try{await penRef.set(d)}catch(e){toast('La plume n\'a pas pu être enregistrée : vérifiez la connexion.')}}
+async function penSet(d){const took=d&&d.uid===myId&&!(pen&&pen.uid===myId);pen=d;try{await penRef.set(d)}catch(e){toast('La plume n\'a pas pu être enregistrée : vérifiez la connexion.')}if(took)setTimeout(()=>{autoTreasGame();if(state.phase==='setup'&&autoTreasSetup())render()},400)}
 async function penUpd(d){try{await penRef.update(d)}catch(e){toast('Demande impossible : vérifiez la connexion.')}}
 function bindPen(){
   const on=(id,f)=>{const el=document.getElementById(id);if(el)el.onclick=f};
@@ -717,7 +717,7 @@ function onPenSnap(d){
   const was=before&&before.uid===myId, is=pen&&pen.uid===myId;
   if(is&&pen.req&&pen.req.uid&&!(before&&before.req&&before.req.at===pen.req.at)){toast(`🙋 ${nameOf(pen.req.uid)} demande la plume`);whistle()}
   if(pen&&pen.refused&&pen.refused.uid===myId&&!(before&&before.refused&&before.refused.at===pen.refused.at)) toast('🚫 Demande de plume refusée');
-  if(!was&&is&&before) toast('✍️ Vous tenez la plume');
+  if(!was&&is&&before){toast('✍️ Vous tenez la plume');setTimeout(autoTreasGame,400)}
   if(was&&!is&&pen&&pen.uid) toast(`La plume est passée à ${nameOf(pen.uid)}`);
   keepWake();
   if(!!was!==!!is) softRender(); else paintPen();
@@ -1090,7 +1090,15 @@ function bindSeats(fn){app.querySelectorAll('.roundtable.pick [data-seat]').forE
 
 /* ===================== Préparation ===================== */
 function emojiPicker(target){return `<div class="picker">${EMOJIS.map(e=>`<button data-emo="${esc(e)}" data-for="${esc(target)}" class="${!cemoKey(e)&&glyphs(e).length>1?'wide':''}" title="${cemoKey(e)?esc(CEMO[cemoKey(e)].t):''}">${emoHTML(e)}</button>`).join('')}</div>`}
+/* le trésorier = celui qui tient la plume (profil lié à l'appareil) */
+function myPlayer(){const pid=myPid();return pid?state.players.find(p=>p.id===pid||pkey(p)===pid):null}
+function autoTreasSetup(){if(!canWrite||!iHold()||state.phase!=='setup'||state.treasurer)return false;const k=myProfile();if(!k)return false;const tag=(TID||'')+'|'+(state.gameId||'')+'|'+k.id;if(ui.treasAuto===tag)return false;ui.treasAuto=tag;
+  let me=myPlayer();if(!me){if(state.example){state.players=[];state.example=false}me={id:k.id,name:dispName(k),emoji:k.emoji};state.players.push(me)}
+  state.treasurer=me.id;treasLast();save();setTimeout(()=>toast(`💰 ${me.name} est le trésorier : il tient la plume`),300);return true}
+function autoTreasGame(){if(!canWrite||!iHold()||state.phase!=='game'||isFinished())return;const me=myPlayer();if(!me||state.treasurer===me.id)return;
+  state.treasurer=me.id;treasLast();addLog(`prend la plume : trésorier ${me.name}`);save();toast(`💰 ${me.name} devient le trésorier`)}
 function renderSetup(){
+  autoTreasSetup();
   document.body.classList.remove('tv','many');
   const P=state.players;
   if(!pById(state.firstStarter)) state.firstStarter=P.length?P[0].id:null;
@@ -1297,13 +1305,17 @@ function renderGame(){
   bindGame(); bindCommon();
   app.querySelectorAll('details[data-fold]').forEach(d=>d.addEventListener('toggle',()=>{ui.fold[d.dataset.fold]=d.open}));
 }
+/* commentaire sur les annonces : seulement quand des annonces sont posées et stables depuis quelques secondes */
+let bidSeen={k:null,at:0},bidTimer=0;const BID_SETTLE=5000;
+function bidsSettled(sum,tricks){const k=state.rounds.length+':'+sum;if(bidSeen.k!==k){bidSeen={k,at:Date.now()};clearTimeout(bidTimer);if(sum>0)bidTimer=setTimeout(()=>{if(state.phase==='game')softRender()},BID_SETTLE+100)}return tricks>0||(sum>0&&Date.now()-bidSeen.at>=BID_SETTLE)}
 function roundCheck(rn,d,big){
   const r=cardsNow();
   const ids=state.players.filter(p=>playing(p.id)).map(p=>p.id);
   const es=ids.map(id=>d.entries[id]);
   const tricksSum=es.reduce((s,e)=>s+(e.tricks||0),0), bidSum=es.reduce((s,e)=>s+(e.bid||0),0);
   const allBids=es.every(e=>e.bid!=null), allTricks=es.every(e=>e.tricks!=null);
-  const bidMsg=()=>`<div class="check">Annonces : ${bidSum} pli${bidSum>1?'s':''} demandé${bidSum>1?'s':''} pour ${r} pli${r>1?'s':''} en jeu${bidSum===r?' : pile poil !':bidSum<r?` : ça va chuter <span class="lol">😂</span>`:` : ${bidSum-r} pli${bidSum-r>1?'s':''} de plus que les cartes en main, ça va se battre !`}</div>`;
+  const ok=bidsSettled(bidSum,tricksSum);
+  const bidMsg=()=>`<div class="check">Annonces : ${bidSum} pli${bidSum>1?'s':''} demandé${bidSum>1?'s':''} pour ${r} pli${r>1?'s':''} en jeu${!ok?'':bidSum===r?' : pile poil !':bidSum<r?` : ça va chuter <span class="lol">😂</span>`:` : ${bidSum-r} pli${bidSum-r>1?'s':''} de plus que les cartes en main, ça va se battre !`}</div>`;
   if(tricksSum===r&&allTricks) return `<div class="check good">✓ ${tricksSum} plis gagnés répartis sur ${r}, le compte est bon.</div>`;
   if(!big) return '';
   if(tricksSum===0) return bidMsg();
@@ -1573,7 +1585,7 @@ function renderTV(){
     const col1=fin?winnerHTML():(()=>{const act=state.players.filter(p=>playing(p.id)), bidSum=act.reduce((a,p)=>a+(d.entries[p.id].bid||0),0), c=cardsNow(), pile=DECK-c*act.length;
       const chk=!!d.check&&state.editing==null&&act.reduce((a,p)=>a+(d.entries[p.id].tricks||0),0)===c&&!skProblem(d);
       return `<section class="panel c1"><div class="row"><h2 class="grow">Manche ${r} · ${c} carte${c>1?'s':''}</h2>${d.last?'<span class="startpill">🏁 Dernière</span>':''}${chk?'':`<span class="seg sheettg"><button class="${ui.c1tab?'':'on'}" data-c1="list">📋 Liste</button><button class="${ui.c1tab?'on':''}" data-c1="table">🪑 Table</button></span>`}</div>
-      <div class="tvsum">Plis demandés : <b>${bidSum}</b> pour ${c}${bidSum===c?' · pile poil !':bidSum<c?` · ça va chuter <span class="lol">😂</span>`:` · ${bidSum-c} de plus, ça va se battre`}${chk?'<br><span class="tvcheck">🔎 Vérifiez vos points avant inscription</span>':''}<br>🂠 Pioche : <b>${pile}</b> carte${pile>1?'s':''} non distribuée${pile>1?'s':''} (sur ${DECK})</div>
+      <div class="tvsum">Plis demandés : <b>${bidSum}</b> pour ${c}${!bidsSettled(bidSum,act.reduce((a,p)=>a+(d.entries[p.id].tricks||0),0))?'':bidSum===c?' · pile poil !':bidSum<c?` · ça va chuter <span class="lol">😂</span>`:` · ${bidSum-c} de plus, ça va se battre`}${chk?'<br><span class="tvcheck">🔎 Vérifiez vos points avant inscription</span>':''}<br>🂠 Pioche : <b>${pile}</b> carte${pile>1?'s':''} non distribuée${pile>1?'s':''} (sur ${DECK})</div>
       ${ui.c1tab&&!chk?`<div class="c1table"><div class="rotbtns"><button data-rot="-1" title="Tourner la table vers la gauche" aria-label="Tourner la table vers la gauche">⟲</button><button data-rot="1" title="Tourner la table vers la droite" aria-label="Tourner la table vers la droite">⟳</button></div>${tableSVG(act,st,{rot:ui.rot,big:true,live:true,still:true,treas:state.treasurer,stars:Object.fromEntries(act.map(p=>[p.id,starsOf(state,p.id)])),bids:Object.fromEntries(act.map(p=>[p.id,d.entries[p.id].bid]))})}</div>`:''}<div class="c1body" ${ui.c1tab&&!chk?'style="display:none"':''}><div class="c1tab"><table class="bids"><thead><tr><th>Joueur</th><th>Annonce</th><th>Plis</th><th>Bonus</th>${chk?'<th>Points</th>':''}</tr></thead><tbody>
       ${state.players.map((p,i)=>{const e=d.entries[p.id];if(!playing(p.id))return `<tr><td class="fn">${pname(p)}</td><td colspan="${chk?4:3}" class="zero">prochaine manche</td></tr>`;
         return `<tr><td class="fn"><span class="dot" style="display:inline-block;background:${col(i)};margin-right:.4em"></span>${pname(p)}${starTag(p.id)}${p.id===st?' <span class="startpill">commence</span>':''}${p.id===dl&&N>2?' <span class="dealpill">distribue</span>':''}</td>
@@ -1668,7 +1680,7 @@ function whoBody(){
     ${who.custom?`<textarea id="whoDesc" rows="3" maxlength="400" placeholder="Décrivez-le : animal, objet, couleurs, accessoires de pirate, animation…">${esc(who.desc)}</textarea><p class="sub" style="margin:0">L'emoji choisi ci-dessus sert en attendant. Le capitaine reçoit votre demande et vous dessine le vôtre.</p>`:''}
     <div class="row"><button class="btn primary" id="whoCreate" ${who.busy?'disabled':''}>Créer mon profil</button><button class="btn ghost" id="whoBack">← Retour</button></div>`;
   const M=whoMatches(),cur=myProfile();
-  return `<h2>🏴‍☠️ Qui êtes-vous ?</h2><p class="sub" style="margin:0">Choisissez votre profil de joueur : on saura qui tient la plume et vous retrouverez vos résultats, votre palmarès et vos saisons.</p>
+  return `<h2>🏴‍☠️ Qui êtes-vous ?</h2><p class="sub" style="margin:0">Choisissez votre profil de joueur pour retrouver vos résultats, votre palmarès et vos saisons.</p>
     ${cur?`<p class="sub" style="margin:0">Actuellement : <b>${emoHTML(cur.emoji)} ${esc(dispName(cur))}</b></p>`:''}
     <input type="text" id="whoQ" placeholder="Tapez votre prénom ou pseudo…" autocomplete="off" autocapitalize="words" value="${esc(who.q)}">
     <div class="wholist">${M.map(p=>`<button class="chip" data-whopick="${esc(p.id)}">${emoHTML(p.emoji)} ${esc(p.name)}${p.nick?` <small class="sub">« ${esc(p.nick)} »</small>`:''}</button>`).join('')}</div>
@@ -1681,7 +1693,7 @@ async function linkMe(pid){const p=profiles.find(x=>x.id===pid);devices[myId]={p
   try{if(devCol)await devCol.doc(myId).set({pid,at:Date.now()})}catch(e){toast('Lien non enregistré : vérifiez la connexion.')}
   if(p&&userApi&&typeof userApi.setName==='function'){try{await userApi.setName(dispName(p).slice(0,24));myName=dispName(p)}catch(e){}}
   if(penOn()&&pen&&(pen.uid===myId||(pen.req&&pen.req.uid===myId))){try{await penRef.update({nameAt:Date.now()})}catch(e){}}
-  closeWho();toast(`${p?emoTxt(p.emoji):''} Bienvenue à bord, ${p?dispName(p):''} !`);softRender()}
+  closeWho();setTimeout(()=>{autoTreasGame()},300);toast(`${p?emoTxt(p.emoji):''} Bienvenue à bord, ${p?dispName(p):''} !`);softRender()}
 function bindWho(){const o=document.getElementById('whoOv');if(!o)return;const $=id=>o.querySelector('#'+id);
   o.onclick=e=>{if(e.target===o){closeWho()}};
   if($('whoQ'))$('whoQ').oninput=e=>{who.q=e.target.value;const L=o.querySelector('.wholist');const M=whoMatches();L.innerHTML=M.map(p=>`<button class="chip" data-whopick="${esc(p.id)}">${emoHTML(p.emoji)} ${esc(p.name)}${p.nick?` <small class="sub">« ${esc(p.nick)} »</small>`:''}</button>`).join('');L.querySelectorAll('[data-whopick]').forEach(b=>b.onclick=()=>linkMe(b.dataset.whopick));const nb=$('whoNew');if(!!who.q.trim()!==!!nb)paintWho();else if(nb)nb.textContent=`＋ Je ne suis pas dans la liste : créer « ${who.q.trim()} »`};
@@ -1949,7 +1961,7 @@ async function drawSheet(g){
   x.fillStyle='#4b6a78';x.font='400 13px Barlow, sans-serif';x.textAlign='right';x.fillText('Carnet du Skull King · 1re édition',W-30,H-18);
   return c;
 }
-if(window.__noLanding)window.__drawSheet=drawSheet;if(window.__noLanding)window.__emo=emoHTML;if(window.__noLanding){window.__tables=()=>tables;window.__render=()=>render();window.__state=()=>state;window.__TID=()=>TID;window.__ttc=w=>tvTablesChanged(w);window.__kill=t=>killAsk(t);window.__setData=(h,pr)=>{history=h;profiles=pr};window.__pen=(r,m,q)=>{penRef=r;myId=m;pen=q};window.__fakeDB=()=>{DB={doc:()=>({set:async()=>{},delete:async()=>{},onSnapshot:()=>()=>{}})}}}
+if(window.__noLanding)window.__drawSheet=drawSheet;if(window.__noLanding)window.__emo=emoHTML;if(window.__noLanding){window.__tables=()=>tables;window.__render=()=>render();window.__state=()=>state;window.__TID=()=>TID;window.__ttc=w=>tvTablesChanged(w);window.__kill=t=>killAsk(t);window.__setData=(h,pr)=>{history=h;profiles=pr};window.__pen=(r,m,q)=>{if(r)penRef=r;myId=m;pen=q};window.__onPen=d=>onPenSnap(d);window.__fakeDB=()=>{DB={doc:()=>({set:async()=>{},delete:async()=>{},onSnapshot:()=>()=>{}})}}}
 async function openExport(g){
   const c=await drawSheet(g); const url=c.toDataURL('image/png');
   const fname=`skull-king-${String(g.date||'').slice(0,10)||'partie'}.png`;
