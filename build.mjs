@@ -5,6 +5,8 @@ import { build } from 'esbuild';
 await build({ entryPoints: ['src/shim.js'], bundle: true, minify: true, format: 'iife', target: 'es2020', outfile: 'site/claude-shim.js' });
 
 let html = readFileSync('src/app-claude.html', 'utf8');
+// Claude enveloppe la page publiée dans un squelette (doctype, viewport, charset) : on fait pareil.
+if (!/^\s*<!doctype/i.test(html)) html = readFileSync('src/skeleton.html', 'utf8') + '\n' + html;
 const swaps = [
   ['<meta name="claude:viewport-fit-sides" content="cover">', '<meta name="description" content="Carnet de score Skull King : annonces, plis, classement en direct sur la TV et les téléphones.">'],
   ['Partage impossible ici : ouvrez le lien dans claude.ai, connecté à votre compte.', 'Partage impossible : la connexion au carnet partagé a échoué. Rechargez la page.'],
