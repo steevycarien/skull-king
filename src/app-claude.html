@@ -210,7 +210,8 @@ a.btn{text-decoration:none;display:inline-block;color:var(--ink)}
 body.tv .wrap{max-width:none}
 body.tv.fit{margin:0;height:100vh;box-sizing:border-box;overflow:hidden;padding-block:.4em;font-size:var(--fs,16px)}
 body.tv.fit .wrap{height:100%;gap:.5em;box-sizing:border-box}
-body.tv.fit .topbar,body.tv.fit .penbar:not(.req){display:none}
+body.tvbody.tvh.fit .topbar,body.tv.tvh.fit .penbar:not(.req){display:none}
+body.fit:not(.tvh) .topbar{margin-bottom:0}
 body.tv.fit header{padding-top:0}body.tv.fit h1{font-size:3.4em;margin:0;line-height:1}body.tv.fit h2{font-size:1.5em;margin:0}
 .pagein{animation:pagein .7s cubic-bezier(.2,.8,.2,1)}
 @keyframes pagein{from{opacity:0;transform:translateX(40px) scale(.98)}to{opacity:1;transform:none}}
@@ -1593,8 +1594,8 @@ function renderTV(){
   }
   ensureDraft();
   const done=state.rounds.length, fin=isFinished(), r=curRoundNo(), d=state.draft, st=starterNow(), tv=state.editing!=null?state.rounds[state.editing].tv:trickValueNow();
-  const fit=location.hash==='#tv'&&innerWidth>=900&&innerWidth>innerHeight;
-  document.body.classList.toggle('fit',fit);
+  const fit=(location.hash==='#tv'||(!location.hash||location.hash==='#'))&&innerWidth>=900&&innerWidth>innerHeight;
+  document.body.classList.toggle('fit',fit);document.body.classList.toggle('tvh',location.hash==='#tv');
   {
     const N=state.players.length, fs=Math.max(11,Math.min(innerHeight*.021,(innerHeight-150)/(N+4)/2.3,innerWidth/80));
     if(fit)document.body.style.setProperty('--fs',fs+'px');else document.body.style.removeProperty('--fs');
@@ -2044,7 +2045,7 @@ function isDesk(){const v=getViewPref();return v==='desk'||(v==='auto'&&window.i
 function viewSwitch(){const v=getViewPref();const b=(k,l)=>`<button class="seg ${v===k?'on':''}" data-view="${k}" aria-pressed="${v===k}">${l}</button>`;return `<div class="row" style="margin-top:4px"><span class="label">Affichage</span><div class="segs">${b('auto','Auto')}${b('phone','Téléphone')}${b('desk','Ordinateur')}</div></div>`}
 function bindViewSwitch(){app.querySelectorAll('[data-view]').forEach(x=>x.onclick=()=>{try{localStorage.setItem(KEY+'-view',x.dataset.view)}catch(e){}render()})}
 let lastDesk=null;
-let tvRz;window.addEventListener('resize',()=>{if(location.hash==='#tv'){clearTimeout(tvRz);tvRz=setTimeout(()=>render(),200)}const d=isDesk();if(d!==lastDesk){lastDesk=d;if(location.hash!=='#tv'&&!(document.activeElement&&document.activeElement.tagName==='INPUT'))render()}});
+let tvRz;window.addEventListener('resize',()=>{if(location.hash==='#tv'||(isTV()&&state.phase==='game'&&(!location.hash||location.hash==='#'))){clearTimeout(tvRz);tvRz=setTimeout(()=>render(),200)}const d=isDesk();if(d!==lastDesk){lastDesk=d;if(location.hash!=='#tv'&&!(document.activeElement&&document.activeElement.tagName==='INPUT'))render()}});
 function keepScroll(fn){const y=window.scrollY;fn();window.scrollTo(0,y)}
 function isTV(){return location.hash==='#tv'||!canWrite||(penOn()&&!iHold())}
 
@@ -2135,7 +2136,7 @@ function openPage(k,pages){
   ov.addEventListener('click',e=>{if(e.target===ov)ov.remove()});draw();document.body.appendChild(ov);
 }
 function render(){
-  lastDesk=isDesk(); document.body.classList.toggle('desk',isDesk()&&location.hash!=='#tv');
+  lastDesk=isDesk(); document.body.classList.toggle('desk',isDesk()&&!isTV());
   if(state.phase==='game') ensureDraft();
   if(location.hash==='#historique') return renderHistory();
   if(location.hash==='#joueurs') return renderPlayers();
