@@ -711,7 +711,7 @@ function bindPen(){
 }
 function onPenSnap(d){
   const before=pen; pen=d||null;
-  {const u0=before&&before.uid,u1=pen&&pen.uid,r0=before&&before.req&&before.req.uid,r1=pen&&pen.req&&pen.req.uid;if(u0!==u1||r0!==r1)[u0,u1,r0,r1].forEach(u=>{if(u&&u!==myId){delete names[u];asked.delete(u)}})}
+  {const u0=before&&before.uid,u1=pen&&pen.uid,r0=before&&before.req&&before.req.uid,r1=pen&&pen.req&&pen.req.uid;if(u0!==u1||r0!==r1||(before&&before.nameAt)!==(pen&&pen.nameAt))[u0,u1,r0,r1].forEach(u=>{if(u&&u!==myId){delete names[u];asked.delete(u)}})}
   resolveNames();
   if(pen&&pen.beat!==lastBeat.beat) lastBeat={beat:pen.beat,at:Date.now()};
   const was=before&&before.uid===myId, is=pen&&pen.uid===myId;
@@ -1946,7 +1946,7 @@ function renderParties(){
       ${ui.confirmDel===t.id?`<p class="sub">${st.rounds.length&&!fin?'La partie en cours sera archivée comme interrompue.':'Les parties terminées restent dans l\'historique.'}</p>`:''}</div>`}).join('')}</div></section>`;
   app.innerHTML=html;
   app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>selectTable(b.dataset.open));
-  {const mi=document.getElementById('myName'),mg=document.getElementById('myNameGo');if(mi&&mg){mi.oninput=()=>{ui.myNameDraft=mi.value};const go=async()=>{const v=mi.value.trim().slice(0,24);if(!v){mi.focus();return}try{await userApi.setName(v);myName=v;ui.myNameDraft=null;toast(`✍️ Vous êtes maintenant « ${v} »`)}catch(e){toast('Impossible d\'enregistrer le prénom.')}};mg.onclick=go;mi.onkeydown=e=>{if(e.key==='Enter')go()}}}
+  {const mi=document.getElementById('myName'),mg=document.getElementById('myNameGo');if(mi&&mg){mi.oninput=()=>{ui.myNameDraft=mi.value};const go=async()=>{const v=mi.value.trim().slice(0,24);if(!v){mi.focus();return}try{await userApi.setName(v);myName=v;ui.myNameDraft=null;if(penOn()&&pen&&(pen.uid===myId||(pen.req&&pen.req.uid===myId))){try{await penRef.update({nameAt:Date.now()})}catch(e){}}toast(`✍️ Vous êtes maintenant « ${v} »`)}catch(e){toast('Impossible d\'enregistrer le prénom.')}};mg.onclick=go;mi.onkeydown=e=>{if(e.key==='Enter')go()}}}
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ui.confirmDel=b.dataset.del;keepScroll(renderParties)});
   app.querySelectorAll('[data-delno]').forEach(b=>b.onclick=()=>{ui.confirmDel=null;keepScroll(renderParties)});
   app.querySelectorAll('[data-kill]').forEach(b=>b.onclick=()=>killAsk(b.dataset.kill));
