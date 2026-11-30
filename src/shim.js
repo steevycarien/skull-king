@@ -96,16 +96,20 @@ async function sha256(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
+async function registerCaptain(fs, uid, code) {
+  code = String(code || '').trim();
+  if (!code || !cfg.captainCodeSha256 || (await sha256(code)) !== cfg.captainCodeSha256) return false;
+  lsSet(LS_CAPT, cfg.captainCodeSha256);
+  // Les règles Firestore vérifient le code : seul un vrai capitaine peut créer ce document.
+  try { await setDoc(doc(fs, `captains/${uid}`), { code, at: Date.now() }); } catch (e) { console.warn('[Skull King] capitaine non enregistré', e && e.code); return false; }
+  return true;
+}
 async function checkCaptain(fs, uid) {
   try {
     const p = new URLSearchParams(location.search);
     const code = p.get('capitaine');
     if (code && cfg.captainCodeSha256) {
-      if ((await sha256(code)) === cfg.captainCodeSha256) {
-        lsSet(LS_CAPT, cfg.captainCodeSha256);
-        // Les règles Firestore vérifient le code : seul un vrai capitaine peut créer ce document.
-        try { await setDoc(doc(fs, `captains/${uid}`), { code, at: Date.now() }); } catch (e) { console.warn('[Skull King] capitaine non enregistré', e && e.code); }
-      }
+      await registerCaptain(fs, uid, code);
       p.delete('capitaine');
       const q = p.toString();
       history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
@@ -142,6 +146,8 @@ async function use(name) {
       id: async () => uid,
       isOwner: async () => captain,
       can: async () => true,
+      // Spécifique au site public : devenir capitaine en tapant le code (renvoie true si le code est bon).
+      becomeCaptain: (code) => registerCaptain(fs, uid, code),
       // Spécifique au site public : lire / changer le prénom de cet appareil à tout moment.
       name: async () => lsGet(LS_NAME) || '',
       async setName(n) {
