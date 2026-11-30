@@ -511,7 +511,7 @@ body.tv .roundtable{max-width:none;max-height:40vh}
 .statgrid td:first-child{white-space:nowrap}
 #bgdeco{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #bgdeco img{position:absolute;max-width:none}
-.bg-compwrap{position:absolute;width:min(110vw,900px);aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%)}.bg-rot{position:absolute;inset:0;animation:compspin 240s linear infinite;will-change:transform}@keyframes compspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bg-rot{animation:none}}body.tv .panel{backdrop-filter:none;-webkit-backdrop-filter:none}
+#bgdeco>img{z-index:1}.bg-compwrap{z-index:2;position:absolute;width:min(110vw,900px);aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%)}.bg-rot{position:absolute;inset:0;animation:compspin 240s linear infinite;will-change:transform}@keyframes compspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bg-rot{animation:none}}body.tv .panel{backdrop-filter:none;-webkit-backdrop-filter:none}
 .bg-compwrap .bg-compass{position:absolute;inset:0;width:100%;height:100%;opacity:.13;transform:translate(-.55%,-1.66%)}
 .bg-skull{position:absolute;width:13%;left:50%;top:50%;opacity:.42;transform:translate(-50%,-48%)}
 body.tv .bg-skull{opacity:.45}
