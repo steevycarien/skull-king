@@ -1013,7 +1013,7 @@ function playEvents(before,after,st){
     else if(!kb&&ka&&skPend&&skPend.id===p.id){clearTimeout(skPend.t);skPend=null}
     if(b.mermaid&&!a.mermaid) ev.push(['mer',p]);});
   const e=ev.find(x=>x[0]==='mer')||ev.find(x=>x[0]==='pir')||ev[0]; if(!e) return;
-  const nm=`${e[1].emoji} ${e[1].name}`; animatePlayer(e[1].id,e[0]==='pir'?7000:5000);
+  const nm=`${emoTxt(e[1].emoji)} ${e[1].name}`; animatePlayer(e[1].id,e[0]==='pir'?7000:5000);
   const lastRound=st.editing==null&&(st.rounds.length+1>=ROUNDS||(st.draft&&st.draft.last));
   if(e[0]==='zero'){fxShow('zero','🫠',`Chute du zéro ! ${nm} coule`);whistle();setTimeout(wahwah,450)}
   if(e[0]==='pir'){skIntroAt=Date.now();if(lastRound){playCustom('festin',nm);return}
