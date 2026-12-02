@@ -326,6 +326,7 @@ body.tv.many .total{font-size:1.3em}
 .iconbtn.small{width:36px;height:36px;flex-basis:36px;font-size:1.05rem}
 .penicon.off{opacity:.35;filter:grayscale(1);cursor:not-allowed}
 a.iconbtn{text-decoration:none;color:inherit}.mebtn.on{border-color:var(--brass)}.mebtn img{width:24px;height:24px}
+.iconbtn.mebtn{width:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 6px;font-size:.85rem;font-weight:700;white-space:nowrap}.mebtn .melbl{font-family:var(--body);font-size:.85rem;line-height:1;color:var(--ink)}.mebtn.on .melbl{color:var(--brass)}body:not(.tv) header h1{white-space:nowrap}.mebtn .mesm{display:none}@media (max-width:480px){.iconbtn.mebtn{gap:4px;padding:0 7px 0 4px}.mebtn .melbl{font-size:.74rem;line-height:1.05;white-space:normal;width:min-content;text-align:left}}@media (max-width:350px){body:not(.tv) header h1{font-size:1.75rem}header{gap:6px}}
 .emo{width:42px;height:42px;flex:0 0 42px;border-radius:10px;border:1px solid var(--line);background:var(--sea);font-size:1.3rem;display:grid;place-items:center}
 .picker{display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:var(--sea);border:1px solid var(--line);border-radius:10px}
 .picker button{width:38px;height:38px;border:0;background:transparent;border-radius:8px;font-size:1.25rem}
@@ -472,6 +473,9 @@ body.tv .roundtable{max-width:none;max-height:40vh}
 .setuptable .roundtable{max-width:760px;width:100%;margin:0 auto;display:block}
 .ksearch{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:var(--sea);border:1px solid var(--brass);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .kchip small.kal{color:var(--muted);font-weight:400;font-size:.78em}.kchip[hidden]{display:none}
+.kadd{display:block;width:100%;margin:-2px 0 8px;text-align:left;border-color:var(--brass);background:rgba(217,164,65,.15)}.kadd[hidden]{display:none}.kadd b{color:var(--brass)}
+.flagleg{display:flex;align-items:center;gap:8px;margin:0 0 8px}.flagleg .seatbtn{flex:0 0 26px;width:26px;height:26px;font-size:.8rem}
+.dupbox{display:flex;flex-direction:column;gap:6px}.dupitem{gap:6px}.dupitem small{color:var(--muted)}
 .palmbox{margin:-2px 0 6px 52px;font-size:.92em}.palmbox summary{cursor:pointer;color:var(--muted)}
 .ptitles{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.ptl{background:var(--deck2);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.9em}
 .plast{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}.plast li{display:flex;flex-wrap:wrap;gap:4px 12px;border-bottom:1px solid var(--line);padding:3px 0}.plast li small{flex-basis:100%;color:var(--brass)}
@@ -930,8 +934,22 @@ function nrm(x){return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g
 function kHit(k,q){q=nrm(q);if(!q)return true;return [k.name,k.nick||'',...(k.aliases||[])].filter(Boolean).some(t=>{const n=nrm(t);return n.startsWith(q)||n.split(' ').some(w=>w.startsWith(q))||n.replace(/ /g,'').startsWith(q.replace(/ /g,''))})}
 function kChip(k,attr){const al=[k.nick?k.name:'',...(k.aliases||[])].filter(x=>x&&x!==dispName(k));return `<button class="chip kchip" ${attr}="${esc(k.id)}" data-q="${esc([k.name,k.nick||'',...(k.aliases||[])].filter(Boolean).join('|'))}" ${kHit(k,ui.kq)?'':'hidden'}>${emoHTML(k.emoji)} ${esc(dispName(k))}${al.length?` <small class="kal">${esc(al.join(' · '))}</small>`:''}</button>`}
 function kSearchHTML(ph){return `<input type="text" class="ksearch" placeholder="${ph||'🔎 Chercher un prénom ou un pseudo…'}" value="${esc(ui.kq||'')}" autocomplete="off" autocapitalize="off">`}
-function bindKSearch(onEnter){app.querySelectorAll('.ksearch').forEach(inp=>{const box=inp.closest('.kbox');if(!box)return;const filt=()=>{ui.kq=inp.value;let vis=[];box.querySelectorAll('.kchip').forEach(c=>{const k={name:'',aliases:c.dataset.q.split('|')};const h=kHit(k,inp.value);c.hidden=!h;if(h)vis.push(c)});const em=box.querySelector('.kempty');if(em)em.hidden=!!vis.length;return vis};
-  inp.addEventListener('input',filt);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=filt();if(v.length===1){e.preventDefault();v[0].click()}else if(onEnter)onEnter(e)}});filt()})}
+/* même personne si le nom, le pseudo ou un alias est identique sans accents, majuscules ni espaces en trop (Mateo = Matéo) */
+function sameName(a,b){const x=nrm(a);return !!x&&x===nrm(b)}
+function profByName(n,skip){if(!nrm(n))return null;return profiles.find(k=>!(skip&&skip(k))&&[k.name,k.nick,...(k.aliases||[])].filter(Boolean).some(v=>sameName(v,n)))||null}
+function rndEmo(){const S=EMOJIS.filter(e=>glyphs(e).length===1);return S[Math.floor(Math.random()*S.length)]}
+function kAddHTML(){return `<button type="button" class="btn kadd" hidden>➕ Ajouter <b class="kaddn"></b> comme nouveau joueur</button>`}
+function bindKSearch(onEnter,onAdd){app.querySelectorAll('.ksearch').forEach(inp=>{const box=inp.closest('.kbox');if(!box)return;const add=box.querySelector('.kadd'),em=box.querySelector('.kempty');let canAdd=false;
+  const filt=()=>{ui.kq=inp.value;let vis=[];box.querySelectorAll('.kchip').forEach(c=>{const k={name:'',aliases:c.dataset.q.split('|')};const h=kHit(k,inp.value);c.hidden=!h;if(h)vis.push(c)});
+    const v=inp.value.trim(),here=v&&state.players.find(p=>sameName(p.name,v)),exact=v&&vis.find(c=>c.dataset.q.split('|').some(t=>sameName(t,v)));
+    canAdd=!!(onAdd&&v&&!here&&!exact&&!profByName(v));
+    if(add){add.hidden=!canAdd;const b=add.querySelector('.kaddn');if(b)b.textContent=`« ${v} »`}
+    if(em){em.hidden=!!vis.length||canAdd||!v;if(here)em.textContent=`${here.name} est déjà à la table.`;else em.textContent=onAdd?'Personne ne correspond.':em.dataset.t||em.textContent}
+    return vis};
+  if(em&&!em.dataset.t)em.dataset.t=em.textContent;
+  if(add)add.onclick=()=>{const v=inp.value.trim();if(v&&canAdd)onAdd(v)};
+  inp.addEventListener('input',filt);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=filt(),t=inp.value.trim(),ex=t&&v.find(c=>c.dataset.q.split('|').some(x=>sameName(x,t)));
+    if(ex){e.preventDefault();ex.click()}else if(v.length===1){e.preventDefault();v[0].click()}else if(!v.length&&canAdd){e.preventDefault();onAdd(t)}else if(onEnter)onEnter(e)}});filt()})}
 function pname(p){return `${emoHTML(p.emoji,p.id)} ${esc(p.name)}`}
 /* emojis figés pendant la partie ; ils s'animent quand le joueur est concerné (arrivée, bonus, étoile, sentence, victoire) */
 const aliveUntil={};
@@ -1139,13 +1157,13 @@ function renderSetup(){
   <section class="panel">
     <div><h2>L'équipage</h2>
       <p class="sub"><b>Inscrivez les joueurs dans l'ordre où ils sont assis, en tournant dans le sens des aiguilles d'une montre.</b> Puis touchez ⚑ (ou un siège sur la table) pour choisir qui commence la 1<sup>re</sup> manche. À chaque manche suivante, c'est le joueur suivant dans la liste qui commence, et celui d'avant distribue.${state.example?' Les noms ci-dessous sont des exemples.':''}</p></div>
-    ${known.length?`<div class="kbox"><div class="label" style="margin-bottom:6px">Joueurs connus · touchez pour ajouter</div>${kSearchHTML()}<div class="chips">${known.map(k=>kChip(k,'data-known')).join('')}</div><p class="sub kempty" hidden>Personne ne correspond. Ajoutez-le avec « + Nouveau joueur ».</p></div>`:''}
+    <div class="kbox"><div class="label" style="margin-bottom:6px">${known.length?'Joueurs connus · touchez pour ajouter, ou tapez un nouveau nom':'Ajouter un joueur'}</div>${kSearchHTML('🔎 Chercher ou ajouter un joueur…')}${kAddHTML()}<div class="chips">${known.map(k=>kChip(k,'data-known')).join('')}</div><p class="sub kempty" hidden>Personne ne correspond.</p></div>
     <div class="row"><span class="label">Nom de la partie</span><input type="text" id="gname" value="${esc(state.name||'')}" placeholder="${esc(tableName())}" maxlength="40" autocomplete="off" style="flex:1"></div>
-    <div class="namesplit"><div class="namescol"><div class="names">
+    <div class="namesplit"><div class="namescol">${P.length?'<p class="sub flagleg"><span class="seatbtn on" aria-hidden="true">⚑</span><span>= le joueur qui <b>commence la 1<sup>re</sup> manche</b>. Touchez le drapeau d\'un autre joueur pour changer.</span></p>':''}<div class="names">
       ${P.map((p,i)=>`<div class="nameRow"><span class="num">${i+1}</span>
         <button class="emo" data-pick="${esc(p.id)}" aria-label="Changer l'emoji">${emoHTML(p.emoji)}</button>
         <input type="text" id="pn${i}" data-i="${i}" value="${esc(p.name)}" placeholder="Nom du joueur" maxlength="20" autocomplete="off">
-        <button class="seatbtn ${state.firstStarter===p.id?'on':''}" data-first="${esc(p.id)}" aria-label="Commence la 1re manche" title="Commence la 1re manche">⚑</button>
+        <button class="seatbtn ${state.firstStarter===p.id?'on':''}" data-first="${esc(p.id)}" aria-label="${state.firstStarter===p.id?'Commence la 1re manche':'Faire commencer ce joueur à la 1re manche'}" title="${state.firstStarter===p.id?'⚑ Commence la 1re manche':'Toucher pour qu\'il commence la 1re manche'}">⚑</button>
         <button class="seatbtn" data-up="${i}" ${i===0?'disabled':''} aria-label="Monter">↑</button><button class="seatbtn" data-down="${i}" ${i===P.length-1?'disabled':''} aria-label="Descendre">↓</button>
         <button class="seatbtn" data-del="${i}" aria-label="Retirer" ${P.length<=2?'disabled':''}>×</button></div>
         ${ui.pick===p.id?emojiPicker(p.id):''}`).join('')}
@@ -1162,7 +1180,8 @@ function renderSetup(){
   ${tvHint()}
   ${rulesHTML(true)}`;
   const gn=document.getElementById('gname'); if(gn) gn.addEventListener('input',()=>{state.name=gn.value.slice(0,40);save()});
-  app.querySelectorAll('input[data-i]').forEach(inp=>inp.addEventListener('input',e=>{state.players[+e.target.dataset.i].name=e.target.value;state.example=false;save()}));
+  app.querySelectorAll('input[data-i]').forEach(inp=>{inp.addEventListener('input',e=>{state.players[+e.target.dataset.i].name=e.target.value;state.example=false;save()});
+    inp.addEventListener('change',()=>{const i=+inp.dataset.i,p=state.players[i];if(p&&useKnown(p,i)){save();keepScroll(renderSetup)}})});
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{state.players.splice(+b.dataset.del,1);save();renderSetup()});
   app.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;const a=state.players;[a[i-1],a[i]]=[a[i],a[i-1]];treasLast();save();keepScroll(renderSetup)});
   app.querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>{const i=+b.dataset.down;const a=state.players;[a[i+1],a[i]]=[a[i],a[i+1]];treasLast();save();keepScroll(renderSetup)});
@@ -1171,7 +1190,9 @@ function renderSetup(){
   app.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{const p=pById(b.dataset.for);if(p)p.emoji=b.dataset.emo;ui.pick=null;save();keepScroll(renderSetup)});
   app.querySelectorAll('[data-known]').forEach(b=>b.onclick=()=>{const k=profiles.find(x=>x.id===b.dataset.known);if(k){setTimeout(()=>animatePlayer(k.id,4500),100);ui.kq='';if(state.example){state.players=[];state.example=false}addBeforeTreas({id:k.id,name:dispName(k),emoji:k.emoji});save();keepScroll(renderSetup)}});
   bindSeatDrag(()=>keepScroll(renderSetup));
-  bindKSearch();
+  bindKSearch(null,n=>{if(state.example){state.players=[];state.example=false}const k=profByName(n,x=>state.players.some(p=>p.id===x.id));
+    const np=k?{id:k.id,name:dispName(k),emoji:k.emoji}:pl(n.slice(0,20),rndEmo());ui.kq='';addBeforeTreas(np);save();keepScroll(renderSetup);setTimeout(()=>animatePlayer(np.id,4500),100);
+    toast({html:`${emoHTML(np.emoji)} ${esc(np.name)} ${k?'(profil existant)':'(nouveau joueur)'} ajouté`});const s=app.querySelector('.ksearch');if(s)s.focus({preventScroll:true})});
   app.querySelectorAll('[data-treas]').forEach(b=>b.onclick=()=>{const id=b.dataset.treas,was=state.treasurer;state.treasurer=was===id?null:id;treasLast();save();keepScroll(renderSetup);const t=pById(state.treasurer);if(t){fxShow('cu-treas','💰',{html:`${emoHTML(t.emoji)} ${esc(t.name)} est le trésorier !`,txt:`${emoTxt(t.emoji)} ${t.name} est le trésorier !`},'Il tient le téléphone · il passe en dernier de la liste');bell();animatePlayer(t.id,4500)}});
   document.getElementById('add').onclick=()=>{const np=pl('');addBeforeTreas(np);save();renderSetup();const l=document.getElementById('pn'+state.players.findIndex(p=>p.id===np.id));l&&l.focus()};
   document.getElementById('start').onclick=()=>{
@@ -1180,7 +1201,8 @@ function renderSetup(){
     const names=state.players.map(p=>p.name);
     if(state.players.length<2){err.hidden=false;err.textContent='Il faut au moins 2 joueurs.';return}
     if(names.some(n=>!n)){err.hidden=false;err.textContent='Chaque joueur a besoin d\'un nom.';return}
-    if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){err.hidden=false;err.textContent='Deux joueurs ont le même nom : ajoutez une initiale.';return}
+    state.players.forEach((p,i)=>useKnown(p,i));
+    if(new Set(state.players.map(p=>nrm(p.name))).size!==state.players.length){err.hidden=false;err.textContent='Deux joueurs ont le même nom : ajoutez une initiale.';return}
     if(!pById(state.treasurer)){err.hidden=false;err.textContent='💰 Choisissez d\'abord le trésorier.';const tb=document.getElementById('treasBox');if(tb){tb.scrollIntoView({behavior:'smooth',block:'center'});tb.classList.remove('shake');void tb.offsetWidth;tb.classList.add('shake')}return}
     state.players.forEach(saveProfile); treasLast();
     Object.assign(state,{gameId:newId(),startedAt:new Date().toISOString(),rounds:[],editing:null,ended:false,draft:null,phase:'game',example:false,log:state.log||[]});
@@ -1398,6 +1420,10 @@ function entryHTML(){
 }
 /* le trésorier (celui qui tient le téléphone) est toujours le dernier de la liste : il compte en partant de sa gauche et finit par lui */
 function treasLast(){const P=state.players,i=P.findIndex(p=>p.id===state.treasurer);if(i<0||i===P.length-1)return false;state.players=P.slice(i+1).concat(P.slice(0,i+1));return true}
+/* un nom tapé à la main qui correspond à un profil connu (Mateo = Matéo) reprend ce profil au lieu d'en créer un doublon */
+function useKnown(p,i){if(!p||profiles.some(k=>k.id===p.id))return false;const k=profByName(p.name,x=>state.players.some(q=>q.id===x.id));if(!k)return false;
+  const was=p.id;state.players[i]={id:k.id,name:dispName(k),emoji:k.emoji};if(state.firstStarter===was)state.firstStarter=k.id;if(state.treasurer===was)state.treasurer=k.id;
+  toast({html:`${emoHTML(k.emoji)} ${esc(dispName(k))} est déjà enregistré : on reprend son profil`});return true}
 function addBeforeTreas(p){const P=state.players,i=P.findIndex(x=>x.id===state.treasurer);if(i>=0&&i===P.length-1)P.splice(i,0,p);else P.push(p)}
 function bindSeatDrag(after){const svg=app.querySelector('.roundtable.drag');if(!svg)return;let drag=null;
   const pt=e=>{const m=svg.getScreenCTM();return m?new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()):{x:0,y:0}};
@@ -1440,7 +1466,7 @@ function addPlayerHTML(){
     <p class="sub">Choisissez sa place autour de la table : il s'assoit juste après le joueur choisi (dans le sens des aiguilles d'une montre).${willBe>=8&&state.players.length<8?` <b>Avec lui vous serez ${willBe} : le pli passera à 30 pts à partir de cette manche</b> (les manches déjà jouées ne changent pas).`:''}</p>
     ${willBe>MAX_P?`<div class="check warn">Avec ${willBe} pirates, la table dépasse le maximum du règlement (${MAX_P}) : la partie ne comptera pas pour le tournoi.</div>`:''}
     <div class="row"><span class="label">Assis après</span><select id="addAfter" style="font:inherit;color:var(--ink);background:var(--sea);border:1px solid var(--line);border-radius:10px;padding:10px">${state.players.map(p=>`<option value="${esc(p.id)}" ${p.id===after?'selected':''}>${esc(emoTxt(p.emoji))} ${esc(p.name)}</option>`).join('')}</select></div>
-    ${known.length?`<div class="kbox"><div class="label" style="margin-bottom:6px">Joueurs connus</div>${kSearchHTML()}<div class="chips">${known.map(k=>kChip(k,'data-addknown')).join('')}</div><p class="sub kempty" hidden>Personne ne correspond : tapez son nom ci-dessous pour le créer.</p></div>`:''}
+    ${known.length?`<div class="kbox"><div class="label" style="margin-bottom:6px">Joueurs connus</div>${kSearchHTML()}<div class="chips">${known.map(k=>kChip(k,'data-addknown')).join('')}</div>${kAddHTML()}<p class="sub kempty" hidden>Personne ne correspond : tapez son nom ci-dessous pour le créer.</p></div>`:''}
     <div class="nameRow"><button class="emo" id="addEmoBtn">${esc(ui.addEmoji||'🏴‍☠️')}</button><input type="text" id="addName" placeholder="Ou un nouveau nom" maxlength="20" value="${esc(ui.addName)}" autocomplete="off"><button class="btn" id="addGo">Ajouter</button></div>
     ${ui.pick==='__add'?emojiPicker('__add'):''}
     <p class="sub" id="addErr" hidden></p>
@@ -1546,14 +1572,14 @@ function bindGame(){
   on('addCancel',()=>{ui.adding=false;ui.pick=null;render()});
   on('addEmoBtn',()=>{ui.pick=ui.pick==='__add'?null:'__add';keepScroll(renderGame)});
   const an=document.getElementById('addName'); if(an) an.oninput=()=>{ui.addName=an.value};
-  bindKSearch(()=>{const ks=document.querySelector('.ksearch'),a=document.getElementById('addName');if(ks&&a&&!a.value){a.value=ks.value;ui.addName=ks.value;a.focus()}});
+  bindKSearch(()=>{const ks=document.querySelector('.ksearch'),a=document.getElementById('addName');if(ks&&a&&!a.value){a.value=ks.value;ui.addName=ks.value;a.focus()}},n=>{ui.addName=n;const g=document.getElementById('addGo');if(g)g.click()});
   const aa=document.getElementById('addAfter'); if(aa) aa.onchange=()=>{ui.addAfter=aa.value};
   app.querySelectorAll('[data-emo][data-for="__add"]').forEach(b=>b.onclick=()=>{ui.addEmoji=b.dataset.emo;ui.pick=null;keepScroll(renderGame)});
   app.querySelectorAll('[data-addknown]').forEach(b=>b.onclick=()=>{const k=profiles.find(x=>x.id===b.dataset.addknown);if(k){ui.kq='';insertPlayer({id:k.id,name:dispName(k),emoji:k.emoji})}});
   on('addGo',()=>{const n=(ui.addName||'').trim(),err=document.getElementById('addErr');
     if(!n){err.hidden=false;err.textContent='Donnez un nom ou choisissez un joueur connu.';return}
-    if(state.players.some(p=>p.name.toLowerCase()===n.toLowerCase())){err.hidden=false;err.textContent='Ce nom est déjà à la table.';return}
-    const k=profiles.find(x=>x.name.toLowerCase()===n.toLowerCase());
+    if(state.players.some(p=>sameName(p.name,n))){err.hidden=false;err.textContent='Ce nom est déjà à la table.';return}
+    const k=profByName(n,x=>state.players.some(p=>p.id===x.id));if(k)ui.kq='';
     insertPlayer(k?{id:k.id,name:dispName(k),emoji:ui.addEmoji||k.emoji}:pl(n,ui.addEmoji||(()=>{const S=EMOJIS.filter(e=>glyphs(e).length===1);return S[Math.floor(Math.random()*S.length)]})()))});
 }
 
@@ -1628,7 +1654,7 @@ function renderTV(){
           <td class="n">${bidBadge(e.bid)}</td><td class="n">${e.tricks==null?'·':e.tricks}</td><td class="bz">${hasSK(e)?`<span class="bzk">${skIcon()} ×${e.pirates==null?'?':e.pirates}</span>`:''}${e.mermaid?'<span class="bzm">🧜‍♀️💀</span>':''}</td>${chk?(()=>{const sc=score(r,e,tv);return `<td class="pts ${cls(sc)}">${fmt(sc)}</td>`})():''}</tr>`}).join('')}
       </tbody></table></div></div></section>`})();
     const RN=Math.max(1,fin?done:done+1), rk=rankingOf(state), mv=rankMoves(state);
-    const grid=`<table class="sgrid"><thead><tr><th title="Classement de la partie">#</th><th class="fn">Joueur</th>${fit?'<th class="trh" title="Classement général du tournoi (saison en cours), pas celui de la partie">🏆 Tournoi</th>':''}${Array.from({length:RN},(_,k)=>`<th class="${k===done&&!fin?'cur':''}">M${k+1}</th>`).join('')}<th class="tt">Total</th></tr></thead><tbody>
+    const grid=`<table class="sgrid"><thead><tr><th title="Classement de la partie">#</th><th class="fn">Joueur</th>${fit?'<th class="trh" title="Classement général du tournoi (saison en cours), pas celui de la partie">🏆</th>':''}${Array.from({length:RN},(_,k)=>`<th class="${k===done&&!fin?'cur':''}">M${k+1}</th>`).join('')}<th class="tt">Total</th></tr></thead><tbody>
       ${rk.map((o,k)=>{const p=o.p,rank=k>0&&o.t===rk[k-1].t?'':(k+1);return `<tr data-pid="${esc(p.id)}" class="${done&&o.t===rk[0].t?'first':''}"><td class="rk">${rank}</td><td class="fn"><span class="dot" style="display:inline-block;background:${col(o.i)};margin-right:.35em"></span>${pname(p)}${starTag(p.id)} ${mvHTML(mv[p.id]||0)}${fit?'':' '+tourTag(p)}</td>${fit?`<td class="trc">${tourTag(p)}</td>`:''}${Array.from({length:RN},(_,k2)=>{const rd=state.rounds[k2];const e=rd&&rd.entries[p.id];if(!e)return `<td class="zero">${rd?'—':''}</td>`;const sc=score(rno(rd,k2),e,rd.tv);return `<td class="${cls(sc)}${k2===done-1?' newc':''}">${fmt(sc)}</td>`}).join('')}<td class="tot">${o.t}</td></tr>`}).join('')}
       </tbody></table>`;
     if(!fit){
@@ -1659,7 +1685,10 @@ function sheetHTML(){
 }
 function sheetToggle(){return `<span class="seg sheettg"><button class="${ui.sheet?'':'on'}" data-sheet="0" title="Tableau classement">📊 Classement</button><button class="${ui.sheet?'on':''}" data-sheet="1" title="Comme la feuille papier">📜 Feuille</button></span>`}
 function on0(id,f){const el=document.getElementById(id);if(el)el.onclick=f}
-function bindTV(){{const sel=document.getElementById('tvTable');if(sel)sel.onchange=()=>{if(sel.value!==TID)selectTable(sel.value,true)}}app.querySelectorAll('[data-rot]').forEach(x=>x.onclick=()=>{ui.rot=ui.rot+(+x.dataset.rot);try{localStorage.setItem('skullking-v1-rot',ui.rot)}catch(e){}renderTV()});app.querySelectorAll('[data-c1]').forEach(x=>x.onclick=()=>{ui.c1tab=x.dataset.c1==='table';try{localStorage.setItem('skullking-v1-c1',ui.c1tab?'table':'list')}catch(e){}renderTV()});app.querySelectorAll('[data-sheet]').forEach(x=>x.onclick=()=>{ui.sheet=x.dataset.sheet==='1';try{localStorage.setItem('skullking-v1-sheet',ui.sheet?'1':'0')}catch(e){}renderTV()});const b=document.getElementById('backEntry');if(b)b.onclick=ev=>{ev.preventDefault();location.hash='';render()};bindCommon()}
+/* TV : la grille du classement doit tenir dans son panneau (sinon le Total est coupé à droite) */
+function fitSgrid(){const t=document.querySelector('body.fit .fitgrid .c2 .sgrid');if(!t)return;const box=t.parentElement,cs=getComputedStyle(box),avail=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  let f=.86;t.style.setProperty('font-size',f+'em','important');for(let i=0;i<14&&t.offsetWidth>avail+1;i++){f*=.94;t.style.setProperty('font-size',f+'em','important')}}
+function bindTV(){fitSgrid();{const sel=document.getElementById('tvTable');if(sel)sel.onchange=()=>{if(sel.value!==TID)selectTable(sel.value,true)}}app.querySelectorAll('[data-rot]').forEach(x=>x.onclick=()=>{ui.rot=ui.rot+(+x.dataset.rot);try{localStorage.setItem('skullking-v1-rot',ui.rot)}catch(e){}renderTV()});app.querySelectorAll('[data-c1]').forEach(x=>x.onclick=()=>{ui.c1tab=x.dataset.c1==='table';try{localStorage.setItem('skullking-v1-c1',ui.c1tab?'table':'list')}catch(e){}renderTV()});app.querySelectorAll('[data-sheet]').forEach(x=>x.onclick=()=>{ui.sheet=x.dataset.sheet==='1';try{localStorage.setItem('skullking-v1-sheet',ui.sheet?'1':'0')}catch(e){}renderTV()});const b=document.getElementById('backEntry');if(b)b.onclick=ev=>{ev.preventDefault();location.hash='';render()};bindCommon()}
 
 /* ===================== Historique ===================== */
 function renderHistory(){
@@ -1707,8 +1736,8 @@ function capTag(pid,big){return capPids().has(pid)?` <span class="captag${big?' 
 function capSync(){const d=myId&&devices[myId];if(!amOwner||!devCol||!d||!d.pid||d.cap)return;devCol.doc(myId).set(Object.assign({},d,{cap:true})).catch(()=>{})}
 function myPid(){const d=myId&&devices[myId];return d&&d.pid&&profiles.some(p=>p.id===d.pid)?d.pid:null}
 function meBtnHTML(){if(location.hash==='#tv'||!myId||!DB)return '';const p=myProfile();
-  if(p)return `<a class="iconbtn small mebtn${location.hash==='#profil'?' on':''}" id="meBtn" href="#profil" aria-label="Mon profil" title="Mon profil : ${esc(dispName(p))}">${emoHTML(p.emoji)}</a>`;
-  return canWrite?`<button class="iconbtn small mebtn" id="meBtn" aria-label="Qui êtes-vous ?" title="Qui êtes-vous ?">👤</button>`:''}
+  if(p)return `<a class="iconbtn small mebtn${location.hash==='#profil'?' on':''}" id="meBtn" href="#profil" aria-label="Mon profil" title="Ouvrir mon profil de joueur (${esc(dispName(p))})">${emoHTML(p.emoji)}<span class="melbl"><span class="melg">Mon profil</span><span class="mesm">Profil</span></span></a>`;
+  return canWrite?`<button class="iconbtn small mebtn" id="meBtn" aria-label="Choisir mon profil" title="Qui êtes-vous ? Liez cet appareil à votre profil de joueur">👤<span class="melbl"><span class="melg">Mon profil</span><span class="mesm">Profil</span></span></button>`:''}
 function myProfile(){const id=myPid();return id?profiles.find(p=>p.id===id):null}
 function devName(uid){const d=devices[uid];const p=d&&d.pid&&profiles.find(x=>x.id===d.pid);return p?dispName(p):''}
 function whoSkip(){try{return sessionStorage.getItem(KEY+'-whoskip')==='1'}catch(e){return false}}
@@ -1963,6 +1992,21 @@ function renderTournoi(){
   app.querySelectorAll('[data-tsort]').forEach(b=>b.onclick=()=>{ui.tsort=b.dataset.tsort;keepScroll(renderTournoi)});
   bindCommon();
 }
+/* doublons de profils (même nom sans accents/majuscules) : on propose de fusionner, jamais automatiquement */
+function profGames(id){return history.filter(h=>!h.deletedAt&&(h.players||[]).some(p=>p.id===id)).length}
+function dupGroups(){const m={};profiles.forEach(k=>{const key=nrm(k.name);if(key)(m[key]=m[key]||[]).push(k)});return Object.values(m).filter(g=>g.length>1)}
+function dupHTML(){if(!canWrite)return '';const G=dupGroups();if(!G.length)return '';
+  return `<div class="check warn dupbox"><div><b>⚠ Doublons possibles</b> : même prénom écrit différemment (accents, majuscules). « Fusionner » regroupe ses parties sous un seul profil, puis supprime l'autre.</div>${G.map(g=>{const s=g.slice().sort((a,b)=>profGames(b.id)-profGames(a.id)||(/[^\x00-\x7f]/.test(b.name)-/[^\x00-\x7f]/.test(a.name))),to=s[0];
+    return s.slice(1).map(f=>{const key=f.id+'>'+to.id,busy=inTable(f.id);return `<div class="row dupitem"><span class="grow">${emoHTML(f.emoji)} <b>${esc(dispName(f))}</b> <small>(${profGames(f.id)} partie(s))</small> → ${emoHTML(to.emoji)} <b>${esc(dispName(to))}</b> <small>(${profGames(to.id)} partie(s))</small></span>${busy?'<small>à la table en ce moment : fusion possible après la partie</small>':ui.mergeAsk===key?`<button class="btn danger small" data-merge="${esc(key)}">Fusionner ?</button><button class="btn ghost small" data-mergeno="1">Non</button>`:`<button class="btn small" data-mergeask="${esc(key)}">Fusionner</button>`}</div>`}).join('')}).join('')}</div>`}
+function inTable(id){return state.players.some(p=>p.id===id)||tables.some(t=>t&&t.data&&(t.data.players||[]).some(p=>p.id===id)&&t.data.phase==='game')}
+async function mergeProfile(from,to){const F=profiles.find(x=>x.id===from),T=profiles.find(x=>x.id===to);if(!F||!T||inTable(from))return;
+  const q=JSON.stringify(from),r=JSON.stringify(to);let n=0;
+  for(const h of history.filter(h=>JSON.stringify(h).includes(q))){const rec=JSON.parse(JSON.stringify(h).split(q).join(r));(rec.players||[]).forEach(p=>{if(p.id===to){p.name=dispName(T);p.emoji=T.emoji}});
+    const seen=new Set();rec.players=(rec.players||[]).filter(p=>!seen.has(p.id)&&seen.add(p.id));await saveHist(rec);n++}
+  const al=[...(T.aliases||[]),F.name,F.nick].filter(Boolean).filter((v,i,a)=>!sameName(v,T.name)&&!sameName(v,T.nick||'')&&a.findIndex(x=>sameName(x,v))===i).slice(0,8);
+  if(al.length!==(T.aliases||[]).length)await saveProfile(Object.assign({},T,{aliases:al}));
+  profiles=profiles.filter(x=>x.id!==from);if(!profRemote)saveJSON(KEY+'-profiles',profiles);if(profCol&&canWrite){try{await profCol.doc(from).delete()}catch(e){}}
+  addLog(`fusionne le profil ${F.name} dans ${T.name}`);toast({html:`${emoHTML(T.emoji)} ${esc(F.name)} fusionné dans ${esc(dispName(T))} · ${n} partie(s) regroupée(s)`})}
 function renderPlayers(){
   document.body.classList.remove('tv','many');
   const S=seasonStats();
@@ -1977,6 +2021,7 @@ function renderPlayers(){
     </tbody></table></div>`:'<p class="sub">Les stats apparaîtront après la première partie terminée.</p>'}</details></section>`;
   html+=`<section class="panel"><div><h2>Profils enregistrés</h2><p class="sub">Chaque joueur d'une partie est enregistré ici, et vous pouvez aussi en ajouter à la main. Au départ d'une partie, il suffit de le toucher dans « Joueurs connus ».${canWrite?' Touchez l\'emoji pour le changer.':''}</p></div>
     ${canWrite?`<div class="profrow"><button class="emo" data-pick="__new" aria-label="Choisir l'emoji">${emoHTML(ui.newEmoji||'🦜')}</button><input type="text" id="newProf" placeholder="Nom du nouveau pirate" maxlength="20" autocomplete="off" value="${esc(ui.newProfName||'')}"><button class="btn primary" id="newProfGo">+ Ajouter</button></div>${ui.pick==='__new'?emojiPicker('__new'):''}`:''}
+    ${dupHTML()}
     ${profs.length?`<div style="display:flex;flex-direction:column;gap:8px">${profs.map(p=>`<div class="profrow"><button class="emo" ${canWrite?`data-pick="${esc(p.id)}"`:'disabled'}>${emoHTML(p.emoji)}</button>
       ${canWrite?`<input type="text" data-prof="${esc(p.id)}" value="${esc(p.name)}" maxlength="20" autocomplete="off" title="Prénom" placeholder="Prénom"><input type="text" class="nick" data-nick="${esc(p.id)}" value="${esc(p.nick||'')}" maxlength="20" autocomplete="off" placeholder="Pseudo affiché en partie" title="Pseudo affiché pendant les parties">${ui.delProf===p.id?`<button class="btn danger small" data-delprof="${esc(p.id)}">Supprimer ?</button><button class="btn ghost small" data-delno="1">Non</button>`:`<button class="iconbtn small" data-delask="${esc(p.id)}" aria-label="Supprimer le profil" title="Supprimer le profil">🗑</button>`}`:`<b>${esc(dispName(p))}</b>${p.nick?` <span class="sub">(${esc(p.name)})</span>`:''}`}</div><details class="palmbox" data-palm="${esc(p.id)}" ${ui.palm===p.id?'open':''}><summary>📜 Palmarès de ${esc(dispName(p))}${capTag(p.id)}${p.id===myPid()?' <span class="startpill">vous</span>':''} · <a href="#profil/${encodeURIComponent(p.id)}">👤 profil</a></summary>${palmHTML(p.id)}</details>${ui.pick===p.id?emojiPicker(p.id):''}`).join('')}</div>`:'<p class="sub">Aucun profil pour l\'instant.</p>'}
   </section>`;
@@ -1991,9 +2036,12 @@ function renderPlayers(){
   app.querySelectorAll('[data-tdone]').forEach(b=>b.onclick=async()=>{const t=tickets.find(x=>x.id===b.dataset.tdone);if(!t)return;const n=Object.assign({},t,{status:'done',doneAt:new Date().toISOString()});tickets=tickets.map(x=>x.id===t.id?n:x);try{if(tickCol)await tickCol.doc(t.id).set(n)}catch(e){}keepScroll(renderPlayers)});
   if(ui.palm&&ui.palmScroll!==ui.palm){ui.palmScroll=ui.palm;const d=app.querySelector(`[data-palm="${ui.palm}"]`);if(d)setTimeout(()=>d.scrollIntoView({block:'center'}),50)}
   const np=document.getElementById('newProf'); if(np) np.oninput=()=>{ui.newProfName=np.value};
-  const addNew=()=>{const v=(np.value||'').trim();if(!v){np.focus();return}if(profiles.some(x=>x.name.toLowerCase()===v.toLowerCase())){toast(`⚠ ${v} existe déjà`);return}
+  const addNew=()=>{const v=(np.value||'').trim();if(!v){np.focus();return}{const k=profByName(v);if(k){toast(`⚠ ${dispName(k)} existe déjà`);return}}
     saveProfile(pl(v,ui.newEmoji||'🦜'));toast(`${ui.newEmoji||'🦜'} ${v} rejoint les profils`);ui.newProfName='';ui.newEmoji=null;ui.pick=null;keepScroll(renderPlayers)};
   const npg=document.getElementById('newProfGo'); if(npg) npg.onclick=addNew; if(np) np.onkeydown=e=>{if(e.key==='Enter')addNew()};
+  app.querySelectorAll('[data-mergeask]').forEach(b=>b.onclick=()=>{ui.mergeAsk=b.dataset.mergeask;keepScroll(renderPlayers)});
+  app.querySelectorAll('[data-mergeno]').forEach(b=>b.onclick=()=>{ui.mergeAsk=null;keepScroll(renderPlayers)});
+  app.querySelectorAll('[data-merge]').forEach(b=>b.onclick=async()=>{const [from,to]=b.dataset.merge.split('>');ui.mergeAsk=null;b.disabled=true;await mergeProfile(from,to);keepScroll(renderPlayers)});
   app.querySelectorAll('[data-delask]').forEach(b=>b.onclick=()=>{ui.delProf=b.dataset.delask;keepScroll(renderPlayers)});
   app.querySelectorAll('[data-delno]').forEach(b=>b.onclick=()=>{ui.delProf=null;keepScroll(renderPlayers)});
   app.querySelectorAll('[data-delprof]').forEach(b=>b.onclick=async()=>{const id=b.dataset.delprof;profiles=profiles.filter(x=>x.id!==id);if(!profRemote)saveJSON(KEY+'-profiles',profiles);ui.delProf=null;keepScroll(renderPlayers);if(profCol&&canWrite){try{await profCol.doc(id).delete()}catch(e){}}});
