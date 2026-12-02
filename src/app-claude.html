@@ -562,6 +562,9 @@ body{background-image:radial-gradient(1200px 500px at 50% -200px,#1f3b4a 0%,tran
 .customs dd{margin:0;max-width:70ch}
 .penbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;border-radius:12px;padding:8px 12px;border:1px solid var(--line);background:var(--deck);font-size:.92rem}
 .penicon{position:relative}.penicon.mine{border-color:var(--good);background:rgba(111,207,151,.18)}.penicon.free{opacity:.6}.penicon.other{opacity:.45;filter:grayscale(1)}
+.penicon.mine2{border-color:var(--good);border-style:dashed;opacity:.8}
+.penbar.mine2{border-color:var(--good);border-style:dashed;background:rgba(111,207,151,.08)}
+.pendev{white-space:nowrap}
 .penicon.mine::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--good)}
 .penbar.other{border-color:rgba(217,164,65,.7);background:rgba(217,164,65,.12)}
 .penbar.mine{border-color:rgba(111,207,151,.55)}
@@ -677,11 +680,20 @@ const STALE=90000, PEN_IDLE=30*60000;
 let actSent=0;
 function penAct(){if(!penOn()||!pen||pen.uid!==myId)return;const t=Date.now();if(t-actSent<60000)return;actSent=t;pen.act=t;penRef.update({act:t}).catch(()=>{})}
 function penIdleCheck(){if(!penOn()||!pen||!pen.uid)return;if(!pen.act&&pen.uid===myId){penAct();return}if(!pen.act&&Date.now()-(pen.beat||0)<STALE)return;const a=pen.act||pen.at||0,t=Date.now();if(!a||t-a<PEN_IDLE)return;const who=pen.uid;
-  addLog(`plume de @@${who}@@ libérée automatiquement après 30 min sans saisie`);save(true);penSet({uid:null,at:t,beat:0,req:null,lost:{uid:who,at:t}});if(who===myId){ui.penLost=true;render()}}
+  addLog(`plume de @@${who}@@ libérée automatiquement après 30 min sans saisie`);save(true);penSet({uid:null,at:t,beat:0,req:null,lost:{uid:who,pid:penPidOf(pen)||null,at:t}});if(who===myId||(myPid()&&penPidOf({uid:who,pid:pen&&pen.lost&&pen.lost.pid})===myPid())){ui.penLost=true;render()}}
 function penOn(){return !!(penRef&&myId&&canWrite)}
 function iHold(){return !penOn()||(!!pen&&pen.uid===myId)}
 function penNoGame(){return !penHolder()&&location.hash!==''&&TID==='current'&&state.phase!=='game'&&(state.example||!state.players.length)}
 function penHolder(){return pen&&pen.uid?pen.uid:null}
+/* v138 : la plume appartient à un profil de joueur ; un seul appareil de ce profil l'utilise à la fois */
+function devAuto(){const u=navigator.userAgent||'';let d=(/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?(/Mobile/.test(u)?'téléphone Android':'tablette Android'):/CrOS/.test(u)?'Chromebook':/Macintosh/.test(u)?'Mac':/Windows/.test(u)?'PC Windows':/Linux/.test(u)?'PC Linux':'appareil';
+  if(/SMART-TV|SmartTV|Tizen|Web0S|webOS.TV|BRAVIA|AFT[A-Z]|CrKey|GoogleTV|Android TV/i.test(u))return 'TV';const b=/Edg\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung Internet':/Firefox|FxiOS/.test(u)?'Firefox':/CriOS|Chrome\//.test(u)?'Chrome':/Safari/.test(u)?'Safari':'';return b?d+' · '+b:d}
+function devLabel(uid){const d=uid&&devices[uid];return d&&d.dn?String(d.dn):uid&&uid===myId?devAuto():''}
+function penPidOf(p){return p&&p.uid?(p.pid||(devices[p.uid]&&devices[p.uid].pid)||null):null}
+function penDevOf(p){if(!p||!p.uid)return '';const d=devices[p.uid];return (d&&d.dn)||p.dn||(p.uid===myId?devAuto():'')}
+function penMineElsewhere(){const h=penHolder(),me=myPid();return !!h&&h!==myId&&!!me&&penPidOf(pen)===me}
+function penName(p){if(!p||!p.uid)return '';if(p.uid===myId||(myPid()&&penPidOf(p)===myPid()))return 'Vous';const pr=p.pid&&profiles.find(x=>x.id===p.pid);return pr?dispName(pr):nameOf(p.uid)}
+function penDevHTML(p){const d=penDevOf(p);return d?` sur <b class="pendev">📱 ${esc(d)}</b>`:''}
 function penStale(){return !!penHolder()&&penHolder()!==myId&&Date.now()-lastBeat.at>STALE}
 function canManage(){return !penOn()||iHold()||amOwner}
 function nameOf(uid){if(!uid)return 'Quelqu\'un';if(uid===myId)return 'Vous';return devName(uid)||names[uid]||'Quelqu\'un'}
@@ -714,29 +726,48 @@ function penBar(){
   const lostNote=ui.penLost&&h!==myId?`<div class="penbar lost"><span>⏳ <b>Vous avez perdu la plume</b> : elle a été libérée automatiquement après 30 min sans saisie. Si vous voulez continuer, reprenez-la ou redemandez-la.</span><button class="btn ghost small" id="penLostOk">OK</button></div>`:'';
   if(h!==myId&&!['','#','#parties'].includes(location.hash)) html='';
   else if(!h) html=`<div class="penbar free"><span>✍️ Personne ne tient la plume : la saisie est bloquée.</span><button class="btn primary small" id="penTake">Prendre la plume</button></div>`;
+  else if(penMineElsewhere()){const ren=ui.devRen!=null?`<span class="row"><input type="text" id="devRenIn" maxlength="30" value="${esc(ui.devRen)}" style="width:12em" aria-label="Nom de cet appareil"><button class="btn small" id="devRenOk">OK</button><button class="btn ghost small" id="devRenNo">Annuler</button></span>`:`<button class="btn ghost small" id="devRen" title="Donner un nom à cet appareil">✏️ Nommer cet appareil</button>`;
+    html=`<div class="penbar mine2"><span>✍️ <b>Vous</b> tenez la plume${penDevHTML(pen)}. Une seule plume par partie : sur cet appareil (<b>${esc(devLabel(myId))}</b>) vous êtes en lecture seule.</span><span class="row"><button class="btn primary" id="penHere">✒️ Utiliser la plume ici</button>${ren}</span></div>${req?`<div class="penbar req"><span>🙋 <b>${esc(nameOf(req.uid))}</b> demande votre plume.</span><span class="row"><button class="btn primary small" id="penAccept">Accepter</button><button class="btn ghost small" id="penRefuse">Refuser</button></span></div>`:''}`}
   else if(h===myId) html=`${req?`<div class="penbar req"><span>🙋 <b>${esc(nameOf(req.uid))}</b> demande la plume.</span><span class="row"><button class="btn primary small" id="penAccept">Accepter</button><button class="btn ghost small" id="penRefuse">Refuser</button></span></div>`:''}`;
   else if(penStale()){const m=Math.max(1,Math.round((Date.now()-lastBeat.at)/60000));
-    html=`<div class="penbar free"><span>📴 <b>${esc(nameOf(h))}</b> ne répond plus depuis ${m} min (page fermée ou connexion perdue). La plume est récupérable.</span><button class="btn primary small" id="penTakeStale">Récupérer la plume</button></div>`}
+    html=`<div class="penbar free"><span>📴 <b>${esc(penName(pen))}</b>${penDevHTML(pen)} ne répond plus depuis ${m} min (page fermée ou connexion perdue). La plume est récupérable.</span><button class="btn primary small" id="penTakeStale">Récupérer la plume</button></div>`}
   else{const mine=req&&req.uid===myId;
-    html=`<div class="penbar other"><span>✋ <b>${esc(nameOf(h))}</b> tient la plume en ce moment : vous êtes en lecture seule. Pour saisir, demandez-lui la plume.</span><span class="row">
+    html=`<div class="penbar other"><span>✋ <b>${esc(penName(pen))}</b> tient la plume${penDevHTML(pen)} en ce moment : vous êtes en lecture seule. Pour saisir, demandez-lui la plume.</span><span class="row">
       ${mine?`<span class="sub">Demande envoyée, en attente de sa réponse…</span><button class="btn ghost small" id="penCancel">Annuler</button>`:req?`<span class="sub">${esc(nameOf(req.uid))} a déjà demandé la plume.</span>`:`<button class="btn primary" id="penAsk">🙋 Demander la plume</button>`}
       ${amOwner&&capCanForce()?(ui.confirmReclaim?`<button class="btn danger small" id="penReclaimYes">Oui, reprendre</button><button class="btn ghost small" id="penReclaimNo">Annuler</button>`:`<button class="btn small" id="penReclaim">Forcer la reprise (capitaine)</button>`):''}</span></div>`}
   return `<div id="penwrap">${lostNote}${html}</div>`;
 }
-function penIconHTML(){if(!penOn())return '<span id="penIcon"></span>';if(penNoGame())return `<button class="iconbtn small penicon off" id="penIcon" disabled title="Aucune partie choisie : ouvrez une partie (onglet Parties) ou créez-en une (Saisie) pour prendre la plume." aria-label="Plume indisponible : aucune partie choisie">✒️</button>`;const h=penHolder(),mine=h===myId,t=mine?'Vous tenez la plume : vous seul pouvez saisir. Touchez pour la rendre.':!h?'Personne ne tient la plume. Touchez pour la prendre et saisir.':`${nameOf(h)} tient la plume : vous êtes en lecture seule.`;
-  return `<button class="iconbtn small penicon ${mine?'mine':h?'other':'free'}" id="penIcon" title="${esc(t)}" aria-label="${esc(t)}">✒️</button>`}
+function penIconHTML(){if(!penOn())return '<span id="penIcon"></span>';if(penNoGame())return `<button class="iconbtn small penicon off" id="penIcon" disabled title="Aucune partie choisie : ouvrez une partie (onglet Parties) ou créez-en une (Saisie) pour prendre la plume." aria-label="Plume indisponible : aucune partie choisie">✒️</button>`;const h=penHolder(),mine=h===myId,el=penMineElsewhere(),dv=penDevOf(pen),t=mine?`Vous tenez la plume sur cet appareil (${dv}) : vous seul pouvez saisir. Touchez pour la rendre.`:el?`Vous tenez la plume sur un autre appareil (${dv}). Touchez pour l'utiliser ici.`:!h?'Personne ne tient la plume. Touchez pour la prendre et saisir.':`${penName(pen)} tient la plume${dv?` sur ${dv}`:''} : vous êtes en lecture seule.`;
+  return `<button class="iconbtn small penicon ${mine?'mine':el?'mine2':h?'other':'free'}" id="penIcon" title="${esc(t)}" aria-label="${esc(t)}">✒️</button>`}
+/* table vide vue sans la plume : proposer de la prendre pour inscrire l'équipage */
+function penInvite(empty){const wait=empty?'<p class="sub">En attente des joueurs…</p>':'';if(!canWrite||!penOn()||iHold()||location.hash==='#tv')return wait;const h=penHolder();
+  if(penMineElsewhere())return `<p class="sub">✍️ Vous tenez la plume${penDevHTML(pen)}.</p><div class="row"><button class="btn primary" id="penHere">✒️ Utiliser la plume ici</button></div>`;
+  if(!h||penStale())return `<p class="sub">${empty?'Aucun joueur inscrit pour l\'instant. ':''}Pour inscrire ou modifier l'équipage, prenez la plume.</p><div class="row"><button class="btn primary" id="penTakeTV">✒️ Prendre la plume et ajouter les joueurs</button></div>`;
+  const mine=pen&&pen.req&&pen.req.uid===myId;return `<p class="sub">✍️ <b>${esc(penName(pen))}</b> tient la plume${penDevHTML(pen)} et inscrit les joueurs.</p><div class="row">${mine?'<span class="sub">Demande envoyée, en attente de sa réponse…</span>':'<button class="btn" id="penAskTV">🙋 Demander la plume</button>'}</div>`}
+async function autoPen(){if(!penOn()||!canWrite)return;const h=penHolder();if(h===myId||(h&&!penStale()))return;
+  if(DB&&myId&&!myPid()){who.mode='search';who.q='';openWho();toast('Indiquez quel joueur vous êtes pour recevoir la plume');return}
+  await penSet({uid:myId,at:Date.now(),beat:Date.now(),req:null});addLog('prend la plume (création de la partie)');save(true);toast('✒️ Vous tenez la plume : inscrivez l\'équipage');render()}
+let autoPenFor=null;
 function paintPen(){const w=document.getElementById('penwrap');if(w){w.outerHTML=penBar()}const i=document.getElementById('penIcon');if(i)i.outerHTML=penIconHTML();bindPen()}
-async function penSet(d){if(d&&d.uid&&!d.act)d.act=Date.now();if(d&&d.uid===myId)ui.penLost=false;const took=d&&d.uid===myId&&!(pen&&pen.uid===myId);pen=d;try{await penRef.set(d)}catch(e){toast('La plume n\'a pas pu être enregistrée : vérifiez la connexion.')}if(took)setTimeout(()=>{autoTreasGame();if(state.phase==='setup'&&autoTreasSetup())render()},400)}
+async function penSet(d){if(d&&d.uid&&!d.act)d.act=Date.now();
+  if(d&&d.uid){const rq=pen&&pen.req&&pen.req.uid===d.uid?pen.req:null,dv=devices[d.uid]||{};const tp=d.uid===myId?myPid():(dv.pid||(rq&&rq.pid)||null);if(tp)d.pid=tp;const dn=d.uid===myId?devLabel(myId):(dv.dn||(rq&&rq.dn)||'');if(dn)d.dn=dn}if(d&&d.uid===myId)ui.penLost=false;const took=d&&d.uid===myId&&!(pen&&pen.uid===myId);pen=d;try{await penRef.set(d)}catch(e){toast('La plume n\'a pas pu être enregistrée : vérifiez la connexion.')}if(took)setTimeout(()=>{autoTreasGame();if(state.phase==='setup'&&autoTreasSetup())render()},400)}
 async function penUpd(d){try{await penRef.update(d)}catch(e){toast('Demande impossible : vérifiez la connexion.')}}
 function bindPen(){
-  const NEEDWHO=['penTake','penTakeStale','penAsk','penReclaim','penReclaimYes','penIcon'];
+  const NEEDWHO=['penTake','penTakeStale','penAsk','penReclaim','penReclaimYes','penIcon','penTakeTV','penAskTV'];
   const on=(id,f)=>{const el=document.getElementById(id);if(el)el.onclick=e=>{if(NEEDWHO.includes(id)&&DB&&myId&&!myPid()&&penHolder()!==myId){who.mode='search';who.q='';openWho();toast('Indiquez d\'abord quel joueur vous êtes');return}return f(e)}};
   const now=()=>Date.now();
+  on('penTakeTV',async()=>{const h=penHolder();if(h&&!penStale()){toast('La plume vient d\'être prise.');return}await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(h?`récupère la plume de @@${h}@@`:'prend la plume');save(true);if(location.hash)location.hash='';else render()});
+  on('penAskTV',async()=>{await penUpd({req:{uid:myId,at:now(),pid:myPid()||null,dn:devLabel(myId)}});toast('Demande envoyée');render()});
   on('penTake',async()=>{if(penHolder()&&!penStale()){toast('La plume vient d\'être prise.');return}await penSet({uid:myId,at:now(),beat:now(),req:null});addLog('prend la plume');save(true);render()});
   on('penTakeStale',async()=>{const from=penHolder(),m=Math.round((now()-lastBeat.at)/60000);await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(`récupère la plume de @@${from}@@, inactif depuis ${m} min`);save(true);render()});
-  on('penIcon',async()=>{const h=penHolder();if(h===myId){addLog('rend la plume');save(true);await penSet({uid:null,at:now(),beat:0,req:null});toast('Plume rendue');render()}else if(!h||penStale()){await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(h?`récupère la plume de @@${h}@@`:'prend la plume');save(true);toast('✒️ Vous tenez la plume');render()}else{const w=document.querySelector('.penbar.other');if(w){w.scrollIntoView({block:'center',behavior:'smooth'});w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}});
+  on('penIcon',async()=>{const h=penHolder();if(penMineElsewhere()){const b=document.getElementById('penHere');if(b){b.click();return}const from=penDevOf(pen);await penSet({uid:myId,at:now(),beat:now(),req:pen.req||null});addLog(`déplace sa plume${from?` de « ${from} »`:''} vers « ${devLabel(myId)} »`);save(true);toast('✒️ La plume est maintenant sur cet appareil');render();return}if(h===myId){addLog('rend la plume');save(true);await penSet({uid:null,at:now(),beat:0,req:null});toast('Plume rendue');render()}else if(!h||penStale()){await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(h?`récupère la plume de @@${h}@@`:'prend la plume');save(true);toast('✒️ Vous tenez la plume');render()}else{const w=document.querySelector('.penbar.other');if(w){w.scrollIntoView({block:'center',behavior:'smooth'});w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}});
+  on('penHere',async()=>{if(!penMineElsewhere()&&penHolder()){render();return}const from=penDevOf(pen),rq=pen&&pen.req||null;await penSet({uid:myId,at:now(),beat:now(),req:rq});addLog(`déplace sa plume${from?` de « ${from} »`:''} vers « ${devLabel(myId)} »`);save(true);toast('✒️ La plume est maintenant sur cet appareil');render()});
+  on('devRen',()=>{ui.devRen=devLabel(myId);paintPen();const i=document.getElementById('devRenIn');if(i){i.focus();i.select()}});
+  on('devRenNo',()=>{ui.devRen=null;paintPen()});
+  on('devRenOk',async()=>{const i=document.getElementById('devRenIn'),v=String(i&&i.value||'').trim().slice(0,30);ui.devRen=null;if(v&&devCol&&myId){const d=Object.assign({},devices[myId]||{},{dn:v});devices[myId]=d;try{await devCol.doc(myId).set(d)}catch(e){toast('Nom non enregistré : vérifiez la connexion.')}if(pen&&pen.uid===myId){try{await penRef.update({dn:v})}catch(e){}}}paintPen()});
+  {const i=document.getElementById('devRenIn');if(i)i.onkeydown=e=>{if(e.key==='Enter'){const b=document.getElementById('devRenOk');b&&b.click()}}}
   on('penGive',async()=>{addLog('rend la plume');save(true);await penSet({uid:null,at:now(),beat:0,req:null});render()});
-  on('penAsk',async()=>{await penUpd({req:{uid:myId,at:now()}});toast('Demande envoyée');paintPen()});
+  on('penAsk',async()=>{await penUpd({req:{uid:myId,at:now(),pid:myPid()||null,dn:devLabel(myId)}});toast('Demande envoyée');paintPen()});
   on('penCancel',async()=>{await penUpd({req:null});paintPen()});
   on('penAccept',async()=>{const to=pen.req.uid;addLog(`passe la plume à @@${to}@@`);save(true);await penSet({uid:to,at:now(),beat:now(),req:null});render()});
   on('penRefuse',async()=>{const to=pen.req.uid;addLog(`refuse de passer la plume à @@${to}@@`);save(true);await penUpd({req:null,refused:{uid:to,at:now()}});paintPen()});
@@ -751,11 +782,11 @@ function onPenSnap(d){
   resolveNames();
   if(pen&&pen.beat!==lastBeat.beat) lastBeat={beat:pen.beat,at:Date.now()};
   const was=before&&before.uid===myId, is=pen&&pen.uid===myId;
-  if(is&&pen.req&&pen.req.uid&&!(before&&before.req&&before.req.at===pen.req.at)){toast(`🙋 ${nameOf(pen.req.uid)} demande la plume`);whistle()}
+  if((is||penMineElsewhere())&&pen.req&&pen.req.uid&&!(before&&before.req&&before.req.at===pen.req.at)){toast(`🙋 ${nameOf(pen.req.uid)} demande la plume`);whistle()}
   if(pen&&pen.refused&&pen.refused.uid===myId&&!(before&&before.refused&&before.refused.at===pen.refused.at)) toast('🚫 Demande de plume refusée');
-  if(pen&&pen.lost&&pen.lost.uid===myId&&!(before&&before.lost&&before.lost.at===pen.lost.at)&&Date.now()-pen.lost.at<3600000){ui.penLost=true;toast('⏳ Plume libérée après 30 min sans saisie');whistle()}
+  if(pen&&pen.lost&&(pen.lost.uid===myId||(pen.lost.pid&&pen.lost.pid===myPid()))&&!(before&&before.lost&&before.lost.at===pen.lost.at)&&Date.now()-pen.lost.at<3600000){ui.penLost=true;toast('⏳ Plume libérée après 30 min sans saisie');whistle()}
   if(!was&&is&&before){toast('✍️ Vous tenez la plume');setTimeout(autoTreasGame,400)}
-  if(was&&!is&&pen&&pen.uid) toast(`La plume est passée à ${nameOf(pen.uid)}`);
+  if(was&&!is&&pen&&pen.uid) toast(penMineElsewhere()?`✒️ Votre plume est passée sur « ${penDevOf(pen)} » : ici, lecture seule`:`La plume est passée à ${penName(pen)}`);
   keepWake();
   if(!!was!==!!is) softRender(); else paintPen();
 }
@@ -785,7 +816,7 @@ async function connect(){
   db.collection('games').onSnapshot(q=>{const was=tablesRemote?new Set(tables.map(x=>x.id)):null; tables=q.docs.map(d=>({id:d.id,data:clone(d.data())})); tablesRemote=true; if(location.hash==='#parties') softRender(); if(location.hash==='#tv'){tvTablesChanged(was)}},()=>{});
   histCol.onSnapshot(q=>{history=q.docs.map(d=>clone(d.data())); histRemote=true; purgeOld(); if(['#historique','#joueurs','#tournoi'].includes(location.hash)||/^#profil/.test(location.hash)) softRender()},()=>{});
   profCol.onSnapshot(q=>{profiles=q.docs.map(d=>clone(d.data())); profRemote=true; ensureXlProfiles(q); maybeWho(); if(location.hash==='#joueurs'||location.hash==='#tournoi'||/^#profil/.test(location.hash)||state.phase==='setup'||ui.adding) softRender()},()=>{});
-  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;capSync();maybeWho();if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
+  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;capSync();devSync();maybeWho();if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
   tickCol=db.collection('tickets');tickCol.onSnapshot(q=>{tickets=q.docs.map(d=>clone(d.data()));const b=document.querySelectorAll('.tkbadge');if(location.hash==='#joueurs'||b.length||amOwner)softRender()},()=>{});
   attachTable();
 }
@@ -797,7 +828,7 @@ function attachTable(){
   sync='connecting'; render();
   const slow=setTimeout(()=>{if(sync==='connecting'){sync='warn';paintSync()}},10000);
   const myRef=ref;
-  unsubPen=penRef.onSnapshot(sn=>onPenSnap(sn.exists?clone(sn.data()):null),()=>{});
+  unsubPen=penRef.onSnapshot(sn=>{onPenSnap(sn.exists?clone(sn.data()):null);if(autoPenFor&&autoPenFor===TID&&!(sn.metadata&&sn.metadata.fromCache)){autoPenFor=null;setTimeout(autoPen,300)}},()=>{});
   unsubGame=ref.onSnapshot(snap=>{
     if(myRef!==ref) return;
     if(!snap.metadata.fromCache){clearTimeout(slow);sync='live'}
@@ -1649,7 +1680,7 @@ function renderTV(){
   const back=(canWrite?`<a class="btn ghost" href="#" id="backEntry">Revenir à la saisie</a>`:'')+`<a class="btn ghost" href="#historique">Historique</a><a class="btn ghost" href="#joueurs">Joueurs</a>`;
   if(state.phase!=='game'){
     app.innerHTML=`${header(`${state.players.length} joueurs · 1<sup>re</sup> édition`,'')}
-      ${(()=>{const pl=tvArrivals();return `<section class="panel tvboard"><h2>L'équipage embarque${pl.length?` <span class="sub">· ${pl.length} pirate${pl.length>1?'s':''} à bord</span>`:''}</h2>${pl.length?'<div class="rotbtns"><button data-rot="-1" title="Tourner la table vers la gauche" aria-label="Tourner la table vers la gauche">⟲</button><button data-rot="1" title="Tourner la table vers la droite" aria-label="Tourner la table vers la droite">⟳</button></div>'+tableSVG(pl,pById(state.firstStarter)&&pl.some(x=>x.id===state.firstStarter)?state.firstStarter:(pl[0]||{}).id,{rot:ui.rot,big:true,live:true,spin:Object.keys(tvArr.delays).length>0,arrive:tvArr.delays,treas:state.treasurer}):'<p class="sub">En attente des joueurs…</p>'}</section>`})()}`;
+      ${(()=>{const pl=tvArrivals();return `<section class="panel tvboard"><h2>L'équipage embarque${pl.length?` <span class="sub">· ${pl.length} pirate${pl.length>1?'s':''} à bord</span>`:''}</h2>${(pl.length?'<div class="rotbtns"><button data-rot="-1" title="Tourner la table vers la gauche" aria-label="Tourner la table vers la gauche">⟲</button><button data-rot="1" title="Tourner la table vers la droite" aria-label="Tourner la table vers la droite">⟳</button></div>'+tableSVG(pl,pById(state.firstStarter)&&pl.some(x=>x.id===state.firstStarter)?state.firstStarter:(pl[0]||{}).id,{rot:ui.rot,big:true,live:true,spin:Object.keys(tvArr.delays).length>0,arrive:tvArr.delays,treas:state.treasurer}):'')+penInvite(!pl.length)}</section>`})()}`;
     bindTV(); return;
   }
   ensureDraft();
@@ -1749,6 +1780,7 @@ function renderHistory(){
 let devices={}, devLoaded=false, devCol=null, tickets=[], tickCol=null, whoShown=false, who={q:'',mode:'search',name:'',emoji:'🦜',custom:false,desc:'',pick:false,busy:false};
 function capPids(){const s=new Set();Object.values(devices).forEach(d=>{if(d&&d.cap&&d.pid)s.add(d.pid)});return s}
 function capTag(pid,big){return capPids().has(pid)?` <span class="captag${big?' big':''}" title="Capitaine">⚓${big?' capitaine':''}</span>`:''}
+function devSync(){const d=myId&&devices[myId];if(!devCol||!d||!canWrite||d.dn)return;const n=Object.assign({},d,{dn:devAuto()});devices[myId]=n;devCol.doc(myId).set(n).catch(()=>{})}
 function capSync(){const d=myId&&devices[myId];if(!amOwner||!devCol||!d||!d.pid||d.cap)return;devCol.doc(myId).set(Object.assign({},d,{cap:true})).catch(()=>{})}
 function myPid(){const d=myId&&devices[myId];return d&&d.pid&&profiles.some(p=>p.id===d.pid)?d.pid:null}
 function meBtnHTML(){if(location.hash==='#tv'||!myId||!DB)return '';const p=myProfile();
@@ -1776,10 +1808,10 @@ function whoBody(){
 function openWho(){closeWho();const ov=document.createElement('div');ov.className='overlay';ov.id='whoOv';ov.innerHTML=`<div class="box whobox">${whoBody()}</div>`;document.body.appendChild(ov);bindWho();const q=ov.querySelector('#whoQ,#whoName');if(q){q.focus();const v=q.value;q.value='';q.value=v}}
 function closeWho(){const o=document.getElementById('whoOv');if(o)o.remove()}
 function paintWho(){const o=document.getElementById('whoOv');if(!o)return;const f=document.activeElement&&document.activeElement.id;o.querySelector('.box').innerHTML=whoBody();bindWho();if(f){const el=o.querySelector('#'+f);if(el&&el.focus){el.focus();if(el.value!=null){const v=el.value;el.value='';el.value=v}}}}
-async function linkMe(pid){const p=profiles.find(x=>x.id===pid);devices[myId]={pid,at:Date.now()};
-  try{if(devCol)await devCol.doc(myId).set(Object.assign({pid,at:Date.now()},amOwner?{cap:true}:{}))}catch(e){toast('Lien non enregistré : vérifiez la connexion.')}
+async function linkMe(pid){const p=profiles.find(x=>x.id===pid);const dn=(devices[myId]&&devices[myId].dn)||devAuto();devices[myId]={pid,at:Date.now(),dn};
+  try{if(devCol)await devCol.doc(myId).set(Object.assign({pid,at:Date.now(),dn},amOwner?{cap:true}:{}))}catch(e){toast('Lien non enregistré : vérifiez la connexion.')}
   if(p&&userApi&&typeof userApi.setName==='function'){try{await userApi.setName(dispName(p).slice(0,24));myName=dispName(p)}catch(e){}}
-  if(penOn()&&pen&&(pen.uid===myId||(pen.req&&pen.req.uid===myId))){try{await penRef.update({nameAt:Date.now()})}catch(e){}}
+  if(penOn()&&pen&&pen.uid===myId){try{await penRef.update({nameAt:Date.now(),pid})}catch(e){}}else if(penOn()&&pen&&pen.req&&pen.req.uid===myId){try{await penRef.update({nameAt:Date.now()})}catch(e){}}
   closeWho();setTimeout(()=>{autoTreasGame()},300);toast({html:`${p?emoHTML(p.emoji):''} Bienvenue à bord, ${p?esc(dispName(p)):''} !`});softRender()}
 function bindWho(){const o=document.getElementById('whoOv');if(!o)return;const $=id=>o.querySelector('#'+id);
   o.onclick=e=>{if(e.target===o){closeWho()}};
@@ -2177,7 +2209,7 @@ function renderParties(){
   if(!DB){html+=`<section class="panel"><h2>Parties en cours</h2><p class="sub">Plusieurs parties en même temps nécessitent le carnet partagé : ouvrez le lien dans claude.ai, connecté à votre compte.</p></section>`;app.innerHTML=html;bindCommon();return}
   const list=tables.filter(t=>t.data&&Array.isArray(t.data.players));
   if(!list.some(t=>t.id===TID)) list.unshift({id:TID,data:state});
-  const penOf=t=>{const d=tables.find(x=>x.id===(t==='current'?'pen':'pen-'+t));return d&&d.data&&d.data.uid?d.data.uid:null};
+  const penOf=t=>{const d=tables.find(x=>x.id===(t==='current'?'pen':'pen-'+t));return d&&d.data&&d.data.uid?d.data.uid:null};const penOfD=t=>{const d=tables.find(x=>x.id===(t==='current'?'pen':'pen-'+t));return d&&d.data&&d.data.uid?d.data:null};
   list.sort((a,b)=>(a.id===TID?-1:b.id===TID?1:0)||String(a.data.startedAt||'').localeCompare(String(b.data.startedAt||'')));
   const isLibre=t=>{const st=normalize(clone(t.data));return !st||(st.phase!=='game'&&(st.example||!st.players.length))};
   const hereLibre=list.some(t=>t.id===TID&&isLibre(t));
@@ -2190,7 +2222,7 @@ function renderParties(){
     const libre=st.phase!=='game'&&(st.example||!st.players.length);const status=libre?'Table libre, aucune partie':st.phase!=='game'?'En préparation':fin?'Terminée':`Manche ${st.rounds.length+1}/10`; const ph=penOf(t.id); const here=t.id===TID;
     return `<div class="pcard ${here?'ok':''}"><div class="phead"><span class="pname" style="font-size:1.1em">🏴‍☠️ ${esc(tableName(st,t.id))}</span>${here?'<span class="startpill">sur cet appareil</span>':''}</div>
       <div class="sub">${st.startedAt?`📅 Ouverte le ${esc(fdate(st.startedAt))} à ${esc(new Date(st.startedAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}`:'📅 Pas encore lancée'}</div>
-      <div class="sub">${esc(status)}${libre?'':` · ${st.players.length} joueurs`}${ph?` · ✍️ ${esc(nameOf(ph))}`:''}</div>
+      <div class="sub">${esc(status)}${libre?'':` · ${st.players.length} joueurs`}${ph?` · ✍️ ${esc(penName(penOfD(t.id)))}${penDevOf(penOfD(t.id))?` (${esc(penDevOf(penOfD(t.id)))})`:''}`:''}</div>
       ${libre?'':`<div class="sub">${st.players.map(p=>emoHTML(p.emoji)+' '+esc(p.name)).join(' · ')}</div>`}
       <div class="row"><button class="btn primary small" data-open="${esc(t.id)}">${here?'Reprendre cette partie':'Suivre cette partie'}</button>
         ${!here&&canWrite&&(amOwner||!ph)?(ui.confirmDel===t.id?`<button class="btn danger small" data-delyes="${esc(t.id)}">Oui, fermer la table</button><button class="btn ghost small" data-delno="1">Annuler</button>`:`<button class="btn ghost small" data-del="${esc(t.id)}">Fermer la table</button>`):''}${canWrite&&(amOwner||!ph||(here&&iHold()))&&!fin&&!libre?`<button class="btn danger small" data-kill="${esc(t.id)}">🗑️ Supprimer la partie</button>`:''}</div>
@@ -2213,7 +2245,7 @@ function renderParties(){
     const t='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
     const st=Object.assign(freshSetup(),{name:n,example:false,players:[]});
     try{await DB.doc(gamePath(t)).set(clone(st))}catch(e){err.hidden=false;err.textContent='Création impossible : vérifiez la connexion.';return}
-    saveJSON(SKEY(t),st); tables.push({id:t,data:st}); selectTable(t); toast(`🏴‍☠️ ${n} créée : prenez la plume pour inscrire l'équipage`);
+    saveJSON(SKEY(t),st); tables.push({id:t,data:st}); autoPenFor=t; selectTable(t); toast(`🏴‍☠️ ${n} créée`);
   };
   bindCommon();
 }
