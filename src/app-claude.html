@@ -163,6 +163,7 @@ tr.tot td{font-weight:700;color:var(--brass)}
 .rules ul{margin:6px 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:3px}
 .rules b{color:var(--ink)}
 details summary{cursor:pointer;font-weight:600;color:var(--ink)}
+#rescue{position:fixed;left:0;right:0;bottom:0;z-index:9999;padding:10px 16px;display:flex;justify-content:center}#rescue .rescuebox{max-width:720px;width:100%;background:#2b2410;color:#fff;border:2px solid #f2c94c;border-radius:12px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}#rescue p{margin:6px 0 10px}#rescue .row{display:flex;flex-wrap:wrap;gap:8px}
 .penbar.lost{border-color:var(--warn);background:rgba(242,201,76,.1);margin-bottom:8px}
 .errnote{border-color:rgba(220,80,60,.55)}.errnote figure{margin:10px 0}.errnote img{width:100%;border-radius:10px;display:block}.errnote figcaption{font-size:.85rem;color:var(--muted);margin-top:4px}
 .captag{color:var(--brass);font-weight:700}.captag.big{font-size:.6em;border:1px solid var(--brass);border-radius:999px;padding:1px 8px;vertical-align:middle;font-family:inherit}
@@ -682,7 +683,8 @@ let penRef=null, pen=null, lastBeat={beat:null,at:Date.now()}, beatTimer=null, w
 const STALE=90000, PEN_IDLE=30*60000;
 let actSent=0;
 function penAct(){if(!penOn()||!pen||pen.uid!==myId)return;const t=Date.now();if(t-actSent<60000)return;actSent=t;pen.act=t;penRef.update({act:t}).catch(()=>{})}
-function penIdleCheck(){if(!penOn()||!pen||!pen.uid)return;if(!pen.act&&pen.uid===myId){penAct();return}if(!pen.act&&Date.now()-(pen.beat||0)<STALE)return;const a=pen.act||pen.at||0,t=Date.now();if(!a||t-a<PEN_IDLE)return;const who=pen.uid;
+const PEN_AUTO_RELEASE=false;
+function penIdleCheck(){if(!PEN_AUTO_RELEASE)return;if(!penOn()||!pen||!pen.uid)return;if(!pen.act&&pen.uid===myId){penAct();return}if(!pen.act&&Date.now()-(pen.beat||0)<STALE)return;const a=pen.act||pen.at||0,t=Date.now();if(!a||t-a<PEN_IDLE)return;const who=pen.uid;
   addLog(`plume de @@${who}@@ libérée automatiquement après 30 min sans saisie`);save(true);penSet({uid:null,at:t,beat:0,req:null,lost:{uid:who,pid:penPidOf(pen)||null,at:t}});if(who===myId||(myPid()&&penPidOf({uid:who,pid:pen&&pen.lost&&pen.lost.pid})===myPid())){ui.penLost=true;render()}}
 function penOn(){return !!(penRef&&myId&&canWrite)}
 function iHold(){return !penOn()||(!!pen&&pen.uid===myId)}
@@ -837,19 +839,44 @@ function attachTable(){
     if(!snap.metadata.fromCache){clearTimeout(slow);sync='live'}
     if(snap.metadata.hasPendingWrites||dirty||writing){paintSync();return}
     const before=state;
-    if(snap.exists){const s=normalize(clone(snap.data())); if(s){state=s; saveJSON(SKEY(),state)}}
+    if(snap.exists){const s=normalize(clone(snap.data())); if(s){keepRescue(before,s);state=s; saveJSON(SKEY(),state)}}
     else if(canWrite&&!snap.metadata.fromCache&&state.phase==='game'){save()}
     snapN++; if(snapN>1) remoteEffects(before,state);
     softRender();
   },()=>{sync='warn';paintSync()});
 }
 function clone(x){return JSON.parse(JSON.stringify(x))}
+/* secours : si la base renvoie une partie qui a perdu des manches, on garde la copie plus complète de cet appareil */
+function nR(s){return s&&s.phase==='game'&&Array.isArray(s.rounds)?s.rounds.length:0}
+function rescueKey(){return SKEY()+'-secours'}
+function keepRescue(a,b){try{const na=nR(a),nb=nR(b);if(na<1||na<=nb)return;
+  const same=!!a.gameId&&a.gameId===b.gameId;if(same&&b.phase==='game'&&na-nb<2)return;
+  if(a.gameId&&!same&&history.some(h=>h.id===a.gameId&&!h.deletedAt))return;
+  const old=loadJSON(rescueKey());if(old&&old.state&&nR(old.state)>=na&&old.state.gameId===a.gameId)return;
+  saveJSON(rescueKey(),{at:Date.now(),tid:TID,state:clone(a)});setTimeout(paintRescue,0)}catch(e){}}
+function paintRescue(){let el=document.getElementById('rescue');const r=loadJSON(rescueKey());
+  if(!r||!r.state||nR(r.state)<=nR(state)||(r.tid&&r.tid!==TID)){if(el)el.remove();return}
+  if(ui.rescueHidden===r.at){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='rescue';document.body.appendChild(el)}
+  const st=r.state,n=nR(st),pl=(st.players||[]).map(p=>p.name).filter(Boolean).join(', ');
+  el.innerHTML=`<div class="rescuebox"><b>🛟 Copie de secours trouvée sur cet appareil</b><p>« ${esc(tableName(st))} » : <b>${n} manche${n>1?'s':''}</b> jouée${n>1?'s':''}${pl?` (${esc(pl)})`:''}, alors que le carnet partagé n'en a plus que ${nR(state)}. Copie gardée le ${esc(new Date(r.at).toLocaleString('fr-FR'))}.</p>
+    <div class="row">${canWrite&&ref?(ui.rescueSure?`<button class="btn danger" id="rescueYes">Oui, remettre ces ${n} manches pour tout le monde</button><button class="btn ghost" id="rescueNo">Annuler</button>`:`<button class="btn primary" id="rescueGo">♻️ Restaurer cette partie</button>`):''}<button class="btn" id="rescueDl">💾 Télécharger la copie</button><button class="btn ghost small" id="rescueHide">Masquer</button></div></div>`;
+  const on=(id,f)=>{const b=document.getElementById(id);if(b)b.onclick=f};
+  on('rescueGo',()=>{ui.rescueSure=true;paintRescue()});
+  on('rescueNo',()=>{ui.rescueSure=false;paintRescue()});
+  on('rescueHide',()=>{ui.rescueHidden=r.at;el.remove()});
+  on('rescueDl',async()=>{const data=JSON.stringify(r,null,1),fn=`skull-king-secours-${TID}-${new Date(r.at).toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;try{if(downloads)await downloads.save({filename:fn,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click()}}catch(e){toast('Téléchargement impossible')}});
+  on('rescueYes',async()=>{ui.rescueSure=false;saveJSON(SKEY()+'-avant-restauration',{at:Date.now(),tid:TID,state:clone(state)});
+    const back=normalize(clone(st));if(!back)return;state=back;addLog(`restaure la copie de secours (${n} manches)`);
+    try{localStorage.removeItem(rescueKey())}catch(e){}
+    clearTimeout(timer);dirty=true;await flush();saveJSON(SKEY(),state);toast(`♻️ Partie restaurée : ${n} manches`);el.remove();render()});
+}
 function tableName(st,t){st=st||state;t=t||TID;return st.name||(t==='current'?'Table 1':'Nouvelle table')}
 async function selectTable(t,keep){keep=keep||location.hash==='#tv';tvNewHide();
   if(dirty&&ref){clearTimeout(timer);await flush()}
   TID=t; saveJSON(KEY+'-table',t);
   state=normalize(loadJSON(SKEY()))||freshSetup();
-  const known=tables.find(x=>x.id===(t==='current'?'current':t)); if(known){const n=normalize(clone(known.data));if(n)state=n}
+  const known=tables.find(x=>x.id===(t==='current'?'current':t)); if(known){const n=normalize(clone(known.data));if(n){keepRescue(state,n);state=n}}
   ui.showBonus={};ui.adding=false;ui.confirmReset=false;
   attachTable(); if(location.hash&&!keep) location.hash=''; else render(); window.scrollTo(0,0);
   const a=document.getElementById('app'); if(a){a.classList.remove('pagein');void a.offsetWidth;a.classList.add('pagein')}
@@ -2297,6 +2324,7 @@ function render(){
   if(location.hash==='#parties') return renderParties();
   if(isTV()) return renderTV();
   if(state.phase==='game') renderGame(); else renderSetup();
+  setTimeout(paintRescue,0);
 }
 let flipDone=-1;
 function captureFlip(){const m={};document.querySelectorAll('[data-pid]').forEach(el=>{m[el.dataset.pid]=el.getBoundingClientRect().top});return m}
