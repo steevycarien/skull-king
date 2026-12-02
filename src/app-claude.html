@@ -659,7 +659,7 @@ function normalize(s){
   let draft=null;
   if(s.draft){draft=Array.isArray(s.draft)?{entries:convArr(s.draft,players),last:false,starter:null,absent:{}}:{entries:s.draft.entries||{},last:!!s.draft.last,starter:s.draft.starter||null,absent:s.draft.absent||{},check:!!s.draft.check,bidsOk:!!s.draft.bidsOk,fx:s.draft.fx&&s.draft.fx.k?{k:String(s.draft.fx.k),at:s.draft.fx.at||0,w:String(s.draft.fx.w||'').slice(0,40)}:null}}
   return {v:2,phase:s.phase==='game'?'game':'setup',players,example:false,firstStarter:s.firstStarter||null,rounds,draft,
-    editing:typeof s.editing==='number'?s.editing:null,ended:!!s.ended,gameId:s.gameId||null,startedAt:s.startedAt||null,treasurer:s.treasurer||null,name:String(s.name||'').slice(0,40),pen:s.pen&&s.pen.uid?{uid:String(s.pen.uid),at:s.pen.at||0}:null,stars:s.stars&&typeof s.stars==='object'?s.stars:{},penal:s.penal&&typeof s.penal==='object'?s.penal:{},penDone:!!s.penDone,log:Array.isArray(s.log)?s.log.slice(-300):[]};
+    editing:typeof s.editing==='number'?s.editing:null,ended:!!s.ended,gameId:s.gameId||null,startedAt:s.startedAt||null,treasurer:s.treasurer||null,name:String(s.name||'').slice(0,40),pen:s.pen&&s.pen.uid?{uid:String(s.pen.uid),at:s.pen.at||0}:null,stars:s.stars&&typeof s.stars==='object'?s.stars:{},penal:s.penal&&typeof s.penal==='object'?s.penal:{},penDone:!!s.penDone,rev:+s.rev||0,log:Array.isArray(s.log)?s.log.slice(-300):[]};
 }
 function ensureDraft(){
   if(!state.draft) state.draft={entries:{},last:false,starter:null,absent:{}};
@@ -805,9 +805,19 @@ function save(force){
   penAct();
   if(ref&&canWrite){dirty=true;clearTimeout(timer);timer=setTimeout(flush,200)}
 }
+/* v141 : garde-fou. Chaque écriture porte un numéro (rev). Avant d'écrire, on relit la base :
+   si elle a changé depuis la dernière version vue par cet appareil (appareil en retard, sorti de veille…),
+   on n'écrase rien, on reprend la version de la base et on garde notre copie à part. */
+let baseRev=0;
 async function flush(){
   if(writing||!dirty) return; writing=true; dirty=false;
-  try{await ref.set(JSON.parse(JSON.stringify(state)))}
+  try{
+    if(ref&&typeof ref.get==='function'){let cur=null;try{cur=await ref.get()}catch(e){cur=null}
+      const r=cur&&cur.exists&&!(cur.metadata&&cur.metadata.fromCache)?(+(cur.data()||{}).rev||0):0;
+      if(r>baseRev){const s=normalize(clone(cur.data()));if(s){saveJSON(SKEY()+'-ecartee',{at:Date.now(),tid:TID,state:clone(state)});state=s;baseRev=r;saveJSON(SKEY(),state);dirty=false;writing=false;
+        toast('⚠️ Cet appareil était en retard : la partie avait avancé ailleurs. Rien n\'a été écrasé, refaites votre dernière saisie.');softRender();return}}}
+    state.rev=Math.max(baseRev,+state.rev||0)+1;baseRev=state.rev;
+    await ref.set(JSON.parse(JSON.stringify(state)))}
   catch(e){if(e&&e.code==='invalid_argument'){canWrite=false;render()}else{sync='warn';paintSync()}}
   writing=false; if(dirty) flush();
 }
@@ -829,7 +839,7 @@ let DB=null, tables=[], tablesRemote=false, unsubGame=null, unsubPen=null;
 function attachTable(){
   if(!DB) return;
   if(unsubGame) unsubGame(); if(unsubPen) unsubPen();
-  ref=DB.doc(gamePath(TID)); penRef=DB.doc(penPath(TID)); pen=null; lastBeat={beat:null,at:Date.now()}; snapN=0;
+  ref=DB.doc(gamePath(TID)); penRef=DB.doc(penPath(TID)); pen=null; baseRev=0; lastBeat={beat:null,at:Date.now()}; snapN=0;
   sync='connecting'; render();
   const slow=setTimeout(()=>{if(sync==='connecting'){sync='warn';paintSync()}},10000);
   const myRef=ref;
@@ -839,7 +849,7 @@ function attachTable(){
     if(!snap.metadata.fromCache){clearTimeout(slow);sync='live'}
     if(snap.metadata.hasPendingWrites||dirty||writing){paintSync();return}
     const before=state;
-    if(snap.exists){const s=normalize(clone(snap.data())); if(s){keepRescue(before,s);state=s; saveJSON(SKEY(),state)}}
+    if(snap.exists){const s=normalize(clone(snap.data())); if(s){keepRescue(before,s);state=s;baseRev=+s.rev||0; saveJSON(SKEY(),state)}}
     else if(canWrite&&!snap.metadata.fromCache&&state.phase==='game'){save()}
     snapN++; if(snapN>1) remoteEffects(before,state);
     softRender();
