@@ -720,13 +720,23 @@ function penBar(){
 }
 function penIconHTML(){if(!penOn())return '<span id="penIcon"></span>';if(penNoGame())return `<button class="iconbtn small penicon off" id="penIcon" disabled title="Aucune partie choisie : ouvrez une partie (onglet Parties) ou créez-en une (Saisie) pour prendre la plume." aria-label="Plume indisponible : aucune partie choisie">✒️</button>`;const h=penHolder(),mine=h===myId,t=mine?'Vous tenez la plume : vous seul pouvez saisir. Touchez pour la rendre.':!h?'Personne ne tient la plume. Touchez pour la prendre et saisir.':`${nameOf(h)} tient la plume : vous êtes en lecture seule.`;
   return `<button class="iconbtn small penicon ${mine?'mine':h?'other':'free'}" id="penIcon" title="${esc(t)}" aria-label="${esc(t)}">✒️</button>`}
+/* table vide vue sans la plume : proposer de la prendre pour inscrire l'équipage */
+function penInvite(empty){const wait=empty?'<p class="sub">En attente des joueurs…</p>':'';if(!canWrite||!penOn()||iHold()||location.hash==='#tv')return wait;const h=penHolder();
+  if(!h||penStale())return `<p class="sub">${empty?'Aucun joueur inscrit pour l\'instant. ':''}Pour inscrire ou modifier l'équipage, prenez la plume.</p><div class="row"><button class="btn primary" id="penTakeTV">✒️ Prendre la plume et ajouter les joueurs</button></div>`;
+  const mine=pen&&pen.req&&pen.req.uid===myId;return `<p class="sub">✍️ <b>${esc(nameOf(h))}</b> tient la plume et inscrit les joueurs.</p><div class="row">${mine?'<span class="sub">Demande envoyée, en attente de sa réponse…</span>':'<button class="btn" id="penAskTV">🙋 Demander la plume</button>'}</div>`}
+async function autoPen(){if(!penOn()||!canWrite)return;const h=penHolder();if(h===myId||(h&&!penStale()))return;
+  if(DB&&myId&&!myPid()){who.mode='search';who.q='';openWho();toast('Indiquez quel joueur vous êtes pour recevoir la plume');return}
+  await penSet({uid:myId,at:Date.now(),beat:Date.now(),req:null});addLog('prend la plume (création de la partie)');save(true);toast('✒️ Vous tenez la plume : inscrivez l\'équipage');render()}
+let autoPenFor=null;
 function paintPen(){const w=document.getElementById('penwrap');if(w){w.outerHTML=penBar()}const i=document.getElementById('penIcon');if(i)i.outerHTML=penIconHTML();bindPen()}
 async function penSet(d){const took=d&&d.uid===myId&&!(pen&&pen.uid===myId);pen=d;try{await penRef.set(d)}catch(e){toast('La plume n\'a pas pu être enregistrée : vérifiez la connexion.')}if(took)setTimeout(()=>{autoTreasGame();if(state.phase==='setup'&&autoTreasSetup())render()},400)}
 async function penUpd(d){try{await penRef.update(d)}catch(e){toast('Demande impossible : vérifiez la connexion.')}}
 function bindPen(){
-  const NEEDWHO=['penTake','penTakeStale','penAsk','penReclaim','penReclaimYes','penIcon'];
+  const NEEDWHO=['penTake','penTakeStale','penAsk','penReclaim','penReclaimYes','penIcon','penTakeTV','penAskTV'];
   const on=(id,f)=>{const el=document.getElementById(id);if(el)el.onclick=e=>{if(NEEDWHO.includes(id)&&DB&&myId&&!myPid()&&penHolder()!==myId){who.mode='search';who.q='';openWho();toast('Indiquez d\'abord quel joueur vous êtes');return}return f(e)}};
   const now=()=>Date.now();
+  on('penTakeTV',async()=>{const h=penHolder();if(h&&!penStale()){toast('La plume vient d\'être prise.');return}await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(h?`récupère la plume de @@${h}@@`:'prend la plume');save(true);if(location.hash)location.hash='';else render()});
+  on('penAskTV',async()=>{await penUpd({req:{uid:myId,at:now()}});toast('Demande envoyée');render()});
   on('penTake',async()=>{if(penHolder()&&!penStale()){toast('La plume vient d\'être prise.');return}await penSet({uid:myId,at:now(),beat:now(),req:null});addLog('prend la plume');save(true);render()});
   on('penTakeStale',async()=>{const from=penHolder(),m=Math.round((now()-lastBeat.at)/60000);await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(`récupère la plume de @@${from}@@, inactif depuis ${m} min`);save(true);render()});
   on('penIcon',async()=>{const h=penHolder();if(h===myId){addLog('rend la plume');save(true);await penSet({uid:null,at:now(),beat:0,req:null});toast('Plume rendue');render()}else if(!h||penStale()){await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(h?`récupère la plume de @@${h}@@`:'prend la plume');save(true);toast('✒️ Vous tenez la plume');render()}else{const w=document.querySelector('.penbar.other');if(w){w.scrollIntoView({block:'center',behavior:'smooth'});w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}});
@@ -789,7 +799,7 @@ function attachTable(){
   sync='connecting'; render();
   const slow=setTimeout(()=>{if(sync==='connecting'){sync='warn';paintSync()}},10000);
   const myRef=ref;
-  unsubPen=penRef.onSnapshot(sn=>onPenSnap(sn.exists?clone(sn.data()):null),()=>{});
+  unsubPen=penRef.onSnapshot(sn=>{onPenSnap(sn.exists?clone(sn.data()):null);if(autoPenFor&&autoPenFor===TID&&!(sn.metadata&&sn.metadata.fromCache)){autoPenFor=null;setTimeout(autoPen,300)}},()=>{});
   unsubGame=ref.onSnapshot(snap=>{
     if(myRef!==ref) return;
     if(!snap.metadata.fromCache){clearTimeout(slow);sync='live'}
@@ -1634,7 +1644,7 @@ function renderTV(){
   const back=(canWrite?`<a class="btn ghost" href="#" id="backEntry">Revenir à la saisie</a>`:'')+`<a class="btn ghost" href="#historique">Historique</a><a class="btn ghost" href="#joueurs">Joueurs</a>`;
   if(state.phase!=='game'){
     app.innerHTML=`${header(`${state.players.length} joueurs · 1<sup>re</sup> édition`,'')}
-      ${(()=>{const pl=tvArrivals();return `<section class="panel tvboard"><h2>L'équipage embarque${pl.length?` <span class="sub">· ${pl.length} pirate${pl.length>1?'s':''} à bord</span>`:''}</h2>${pl.length?'<div class="rotbtns"><button data-rot="-1" title="Tourner la table vers la gauche" aria-label="Tourner la table vers la gauche">⟲</button><button data-rot="1" title="Tourner la table vers la droite" aria-label="Tourner la table vers la droite">⟳</button></div>'+tableSVG(pl,pById(state.firstStarter)&&pl.some(x=>x.id===state.firstStarter)?state.firstStarter:(pl[0]||{}).id,{rot:ui.rot,big:true,live:true,spin:Object.keys(tvArr.delays).length>0,arrive:tvArr.delays,treas:state.treasurer}):'<p class="sub">En attente des joueurs…</p>'}</section>`})()}`;
+      ${(()=>{const pl=tvArrivals();return `<section class="panel tvboard"><h2>L'équipage embarque${pl.length?` <span class="sub">· ${pl.length} pirate${pl.length>1?'s':''} à bord</span>`:''}</h2>${(pl.length?'<div class="rotbtns"><button data-rot="-1" title="Tourner la table vers la gauche" aria-label="Tourner la table vers la gauche">⟲</button><button data-rot="1" title="Tourner la table vers la droite" aria-label="Tourner la table vers la droite">⟳</button></div>'+tableSVG(pl,pById(state.firstStarter)&&pl.some(x=>x.id===state.firstStarter)?state.firstStarter:(pl[0]||{}).id,{rot:ui.rot,big:true,live:true,spin:Object.keys(tvArr.delays).length>0,arrive:tvArr.delays,treas:state.treasurer}):'')+penInvite(!pl.length)}</section>`})()}`;
     bindTV(); return;
   }
   ensureDraft();
@@ -2195,7 +2205,7 @@ function renderParties(){
     const t='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
     const st=Object.assign(freshSetup(),{name:n,example:false,players:[]});
     try{await DB.doc(gamePath(t)).set(clone(st))}catch(e){err.hidden=false;err.textContent='Création impossible : vérifiez la connexion.';return}
-    saveJSON(SKEY(t),st); tables.push({id:t,data:st}); selectTable(t); toast(`🏴‍☠️ ${n} créée : prenez la plume pour inscrire l'équipage`);
+    saveJSON(SKEY(t),st); tables.push({id:t,data:st}); autoPenFor=t; selectTable(t); toast(`🏴‍☠️ ${n} créée`);
   };
   bindCommon();
 }
