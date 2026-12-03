@@ -265,6 +265,7 @@ body.tv.fit header{padding-top:0}body.tv.fit h1{font-size:3.4em;margin:0;line-he
 .sheet tr.tot td{border-top:2px solid var(--brass);color:var(--brass)}.tvstack .sgrid td.tot{font-weight:800;color:var(--brass)}
 .fitgrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:.8em}
 .fitgrid:has(.sheetmode){grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.fitgrid.wide:not(:has(.sheetmode)){grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
 .sheet th.pn .ecombo{display:none}.sheet th.pn{white-space:normal;word-break:break-word;line-height:1.05;vertical-align:bottom}
 body.tv.fit .panel{background:color-mix(in srgb,var(--deck) 42%,transparent);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}
 body.tv.fit .c1{min-width:0}body.tv.fit .c1 .bids{font-size:1.05em}body.tv.fit .c1 .bids td{padding-block:0}
@@ -568,6 +569,17 @@ body{background-image:radial-gradient(1200px 500px at 50% -200px,#1f3b4a 0%,tran
 .penicon{position:relative}.penicon.mine{border-color:var(--good);background:rgba(111,207,151,.18)}.penicon.free{opacity:.6}.penicon.other{opacity:.45;filter:grayscale(1)}
 .penicon.mine2{border-color:var(--good);border-style:dashed;opacity:.8}
 .penbar.mine2{border-color:var(--good);border-style:dashed;background:rgba(111,207,151,.08)}
+.penbar.mine2.small{font-size:.9rem;padding-block:6px}
+.jrnnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.jrnlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.jrnlist li{background:var(--deck2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.jrnlist li.k-ecartee,.jrnlist li.k-restauration,.jrnlist li.k-suppression,.jrnlist li.k-nouvelle{border-color:rgba(242,201,76,.6)}
+.jrnlist .jt{font-weight:600}.jrnlist .row{gap:6px}
+.jrnlist li.k-correction{border-color:var(--brass)}.jbadge{font-size:.72rem;font-weight:800;letter-spacing:.05em;background:var(--brass);color:var(--brass-ink);border-radius:999px;padding:1px 7px;vertical-align:middle}
+.jrnlist li.replaced{opacity:.75}.jrnlist li.replaced .jt{text-decoration:line-through;text-decoration-color:var(--bad)}.jrep{color:var(--warn)}
+.newsbox{max-width:480px}.newslist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.newslist li{display:flex;gap:10px;align-items:flex-start}.newsi{font-size:1.5rem;line-height:1}
+.recapp .c1table svg{width:100%;height:auto}.recapbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.recapbar i{display:block;height:100%;background:var(--brass);animation:recapbar linear forwards}@keyframes recapbar{from{width:100%}to{width:0}}.recapb text{pointer-events:none}
+.jrnlink{display:inline-block;margin-top:4px;font-size:.9rem;color:var(--brass)}
 .pendev{white-space:nowrap}
 .penicon.mine::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--good)}
 .penbar.other{border-color:rgba(217,164,65,.7);background:rgba(217,164,65,.12)}
@@ -659,7 +671,7 @@ function normalize(s){
   let draft=null;
   if(s.draft){draft=Array.isArray(s.draft)?{entries:convArr(s.draft,players),last:false,starter:null,absent:{}}:{entries:s.draft.entries||{},last:!!s.draft.last,starter:s.draft.starter||null,absent:s.draft.absent||{},check:!!s.draft.check,bidsOk:!!s.draft.bidsOk,fx:s.draft.fx&&s.draft.fx.k?{k:String(s.draft.fx.k),at:s.draft.fx.at||0,w:String(s.draft.fx.w||'').slice(0,40)}:null}}
   return {v:2,phase:s.phase==='game'?'game':'setup',players,example:false,firstStarter:s.firstStarter||null,rounds,draft,
-    editing:typeof s.editing==='number'?s.editing:null,ended:!!s.ended,gameId:s.gameId||null,startedAt:s.startedAt||null,treasurer:s.treasurer||null,name:String(s.name||'').slice(0,40),pen:s.pen&&s.pen.uid?{uid:String(s.pen.uid),at:s.pen.at||0}:null,stars:s.stars&&typeof s.stars==='object'?s.stars:{},penal:s.penal&&typeof s.penal==='object'?s.penal:{},penDone:!!s.penDone,log:Array.isArray(s.log)?s.log.slice(-300):[]};
+    editing:typeof s.editing==='number'?s.editing:null,ended:!!s.ended,gameId:s.gameId||null,startedAt:s.startedAt||null,treasurer:s.treasurer||null,name:String(s.name||'').slice(0,40),pen:s.pen&&s.pen.uid?{uid:String(s.pen.uid),at:s.pen.at||0}:null,stars:s.stars&&typeof s.stars==='object'?s.stars:{},penal:s.penal&&typeof s.penal==='object'?s.penal:{},penDone:!!s.penDone,rev:+s.rev||0,recap:s.recap&&typeof s.recap.r==='number'?{r:s.recap.r,at:+s.recap.at||0}:null,log:Array.isArray(s.log)?s.log.slice(-300):[]};
 }
 function ensureDraft(){
   if(!state.draft) state.draft={entries:{},last:false,starter:null,absent:{}};
@@ -690,15 +702,22 @@ function penOn(){return !!(penRef&&myId&&canWrite)}
 function iHold(){return !penOn()||(!!pen&&pen.uid===myId)}
 function penNoGame(){return !penHolder()&&location.hash!==''&&TID==='current'&&state.phase!=='game'&&(state.example||!state.players.length)}
 function penHolder(){return pen&&pen.uid?pen.uid:null}
-/* v138 : la plume appartient à un profil de joueur ; un seul appareil de ce profil l'utilise à la fois */
+/* v142 : la plume appartient à un APPAREIL (pen.uid). pid / dn ne servent qu'à l'affichage et à proposer
+   le déplacement quand le même joueur ouvre la partie sur un autre appareil. */
 function devAuto(){const u=navigator.userAgent||'';let d=(/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?(/Mobile/.test(u)?'téléphone Android':'tablette Android'):/CrOS/.test(u)?'Chromebook':/Macintosh/.test(u)?'Mac':/Windows/.test(u)?'PC Windows':/Linux/.test(u)?'PC Linux':'appareil';
   if(/SMART-TV|SmartTV|Tizen|Web0S|webOS.TV|BRAVIA|AFT[A-Z]|CrKey|GoogleTV|Android TV/i.test(u))return 'TV';const b=/Edg\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung Internet':/Firefox|FxiOS/.test(u)?'Firefox':/CriOS|Chrome\//.test(u)?'Chrome':/Safari/.test(u)?'Safari':'';return b?d+' · '+b:d}
 function devLabel(uid){const d=uid&&devices[uid];return d&&d.dn?String(d.dn):uid&&uid===myId?devAuto():''}
 function penPidOf(p){return p&&p.uid?(p.pid||(devices[p.uid]&&devices[p.uid].pid)||null):null}
 function penDevOf(p){if(!p||!p.uid)return '';const d=devices[p.uid];return (d&&d.dn)||p.dn||(p.uid===myId?devAuto():'')}
 function penMineElsewhere(){const h=penHolder(),me=myPid();return !!h&&h!==myId&&!!me&&penPidOf(pen)===me}
-function penName(p){if(!p||!p.uid)return '';if(p.uid===myId||(myPid()&&penPidOf(p)===myPid()))return 'Vous';const pr=p.pid&&profiles.find(x=>x.id===p.pid);return pr?dispName(pr):nameOf(p.uid)}
+function penName(p){if(!p||!p.uid)return '';if(p.uid===myId)return 'Vous';const pr=p.pid&&profiles.find(x=>x.id===p.pid);return pr?dispName(pr):nameOf(p.uid)}
 function penDevHTML(p){const d=penDevOf(p);return d?` sur <b class="pendev">📱 ${esc(d)}</b>`:''}
+async function penGrab(d,msg){if(ui.penBusy)return false;ui.penBusy=true;try{
+  const ok=await pullFresh();if(!ok){toast('📶 Pas de connexion : la plume n\'a pas bougé. Réessayez dans un instant.');return false}
+  await penSet(d);addLog(msg);save(true);return true}finally{ui.penBusy=false}}
+async function penMoveHere(){if(penHolder()===myId){render();return}if(!penMineElsewhere()&&penHolder()&&!penStale()){render();return}
+  const from=penDevOf(pen),rq=pen&&pen.req||null;
+  if(await penGrab({uid:myId,at:Date.now(),beat:Date.now(),req:rq},`déplace sa plume${from?` de « ${from} »`:''} vers « ${devLabel(myId)} »`)){toast('✒️ La plume est maintenant sur cet appareil. Tout ce qui était saisi est conservé.');render()}}
 function penStale(){return !!penHolder()&&penHolder()!==myId&&Date.now()-lastBeat.at>STALE}
 function canManage(){return !penOn()||iHold()||amOwner}
 function nameOf(uid){if(!uid)return 'Quelqu\'un';if(uid===myId)return 'Vous';return devName(uid)||names[uid]||'Quelqu\'un'}
@@ -732,7 +751,8 @@ function penBar(){
   if(h!==myId&&!['','#','#parties'].includes(location.hash)) html='';
   else if(!h) html=`<div class="penbar free"><span>✍️ Personne ne tient la plume : la saisie est bloquée.</span><button class="btn primary small" id="penTake">Prendre la plume</button></div>`;
   else if(penMineElsewhere()){const ren=ui.devRen!=null?`<span class="row"><input type="text" id="devRenIn" maxlength="30" value="${esc(ui.devRen)}" style="width:12em" aria-label="Nom de cet appareil"><button class="btn small" id="devRenOk">OK</button><button class="btn ghost small" id="devRenNo">Annuler</button></span>`:`<button class="btn ghost small" id="devRen" title="Donner un nom à cet appareil">✏️ Nommer cet appareil</button>`;
-    html=`<div class="penbar mine2"><span>✍️ <b>Vous</b> tenez la plume${penDevHTML(pen)}. Une seule plume par partie : sur cet appareil (<b>${esc(devLabel(myId))}</b>) vous êtes en lecture seule.</span><span class="row"><button class="btn primary" id="penHere">✒️ Utiliser la plume ici</button>${ren}</span></div>${req?`<div class="penbar req"><span>🙋 <b>${esc(nameOf(req.uid))}</b> demande votre plume.</span><span class="row"><button class="btn primary small" id="penAccept">Accepter</button><button class="btn ghost small" id="penRefuse">Refuser</button></span></div>`:''}`}
+    html=ui.penHereNo&&ui.penHereNo===(pen.at||1)?`<div class="penbar mine2 small"><span>✍️ Votre plume est sur votre autre appareil${penDevHTML(pen)} : ici, lecture seule.</span><span class="row"><button class="btn small" id="penHere">✒️ Déplacer la plume ici</button>${ren}</span></div>`
+      :`<div class="penbar mine2"><span>✍️ Votre plume est sur votre autre appareil${penDevHTML(pen)}. <b>Voulez-vous la déplacer sur cet appareil</b> (<b>${esc(devLabel(myId))}</b>) ? Tout ce qui a déjà été saisi est conservé : la partie est relue sur le carnet partagé avant le déplacement.</span><span class="row"><button class="btn primary" id="penHere">✒️ Oui, déplacer la plume ici</button><button class="btn ghost small" id="penHereNo">Non, rester en lecture seule</button>${ren}</span></div>`}
   else if(h===myId) html=`${req?`<div class="penbar req"><span>🙋 <b>${esc(nameOf(req.uid))}</b> demande la plume.</span><span class="row"><button class="btn primary small" id="penAccept">Accepter</button><button class="btn ghost small" id="penRefuse">Refuser</button></span></div>`:''}`;
   else if(penStale()){const m=Math.max(1,Math.round((Date.now()-lastBeat.at)/60000));
     html=`<div class="penbar free"><span>📴 <b>${esc(penName(pen))}</b>${penDevHTML(pen)} ne répond plus depuis ${m} min (page fermée ou connexion perdue). La plume est récupérable.</span><button class="btn primary small" id="penTakeStale">Récupérer la plume</button></div>`}
@@ -742,16 +762,16 @@ function penBar(){
       ${amOwner&&capCanForce()?(ui.confirmReclaim?`<button class="btn danger small" id="penReclaimYes">Oui, reprendre</button><button class="btn ghost small" id="penReclaimNo">Annuler</button>`:`<button class="btn small" id="penReclaim">Forcer la reprise (capitaine)</button>`):''}</span></div>`}
   return `<div id="penwrap">${lostNote}${html}</div>`;
 }
-function penIconHTML(){if(!penOn())return '<span id="penIcon"></span>';if(penNoGame())return `<button class="iconbtn small penicon off" id="penIcon" disabled title="Aucune partie choisie : ouvrez une partie (onglet Parties) ou créez-en une (Saisie) pour prendre la plume." aria-label="Plume indisponible : aucune partie choisie">✒️</button>`;const h=penHolder(),mine=h===myId,el=penMineElsewhere(),dv=penDevOf(pen),t=mine?`Vous tenez la plume sur cet appareil (${dv}) : vous seul pouvez saisir. Touchez pour la rendre.`:el?`Vous tenez la plume sur un autre appareil (${dv}). Touchez pour l'utiliser ici.`:!h?'Personne ne tient la plume. Touchez pour la prendre et saisir.':`${penName(pen)} tient la plume${dv?` sur ${dv}`:''} : vous êtes en lecture seule.`;
+function penIconHTML(){if(!penOn())return '<span id="penIcon"></span>';if(penNoGame())return `<button class="iconbtn small penicon off" id="penIcon" disabled title="Aucune partie choisie : ouvrez une partie (onglet Parties) ou créez-en une (Saisie) pour prendre la plume." aria-label="Plume indisponible : aucune partie choisie">✒️</button>`;const h=penHolder(),mine=h===myId,el=penMineElsewhere(),dv=penDevOf(pen),t=mine?`Vous tenez la plume sur cet appareil (${dv}) : vous seul pouvez saisir. Touchez pour la rendre.`:el?`Votre plume est sur votre autre appareil (${dv}). Touchez pour la déplacer ici.`:!h?'Personne ne tient la plume. Touchez pour la prendre et saisir.':`${penName(pen)} tient la plume${dv?` sur ${dv}`:''} : vous êtes en lecture seule.`;
   return `<button class="iconbtn small penicon ${mine?'mine':el?'mine2':h?'other':'free'}" id="penIcon" title="${esc(t)}" aria-label="${esc(t)}">✒️</button>`}
 /* table vide vue sans la plume : proposer de la prendre pour inscrire l'équipage */
 function penInvite(empty){const wait=empty?'<p class="sub">En attente des joueurs…</p>':'';if(!canWrite||!penOn()||iHold()||location.hash==='#tv')return wait;const h=penHolder();
-  if(penMineElsewhere())return `<p class="sub">✍️ Vous tenez la plume${penDevHTML(pen)}.</p><div class="row"><button class="btn primary" id="penHere">✒️ Utiliser la plume ici</button></div>`;
+  if(penMineElsewhere())return `<p class="sub">✍️ Votre plume est sur votre autre appareil${penDevHTML(pen)}. Rien de ce qui est saisi ne sera perdu si vous la déplacez ici.</p><div class="row"><button class="btn primary" id="penHere">✒️ Déplacer la plume ici</button></div>`;
   if(!h||penStale())return `<p class="sub">${empty?'Aucun joueur inscrit pour l\'instant. ':''}Pour inscrire ou modifier l'équipage, prenez la plume.</p><div class="row"><button class="btn primary" id="penTakeTV">✒️ Prendre la plume et ajouter les joueurs</button></div>`;
   const mine=pen&&pen.req&&pen.req.uid===myId;return `<p class="sub">✍️ <b>${esc(penName(pen))}</b> tient la plume${penDevHTML(pen)} et inscrit les joueurs.</p><div class="row">${mine?'<span class="sub">Demande envoyée, en attente de sa réponse…</span>':'<button class="btn" id="penAskTV">🙋 Demander la plume</button>'}</div>`}
 async function autoPen(){if(!penOn()||!canWrite)return;const h=penHolder();if(h===myId||(h&&!penStale()))return;
   if(DB&&myId&&!myPid()){who.mode='search';who.q='';openWho();toast('Indiquez quel joueur vous êtes pour recevoir la plume');return}
-  await penSet({uid:myId,at:Date.now(),beat:Date.now(),req:null});addLog('prend la plume (création de la partie)');save(true);toast('✒️ Vous tenez la plume : inscrivez l\'équipage');render()}
+  if(await penGrab({uid:myId,at:Date.now(),beat:Date.now(),req:null},'prend la plume (création de la partie)')){toast('✒️ Vous tenez la plume : inscrivez l\'équipage');render()}}
 let autoPenFor=null;
 function paintPen(){const w=document.getElementById('penwrap');if(w){w.outerHTML=penBar()}const i=document.getElementById('penIcon');if(i)i.outerHTML=penIconHTML();bindPen()}
 async function penSet(d){if(d&&d.uid&&!d.act)d.act=Date.now();
@@ -761,12 +781,13 @@ function bindPen(){
   const NEEDWHO=['penTake','penTakeStale','penAsk','penReclaim','penReclaimYes','penIcon','penTakeTV','penAskTV'];
   const on=(id,f)=>{const el=document.getElementById(id);if(el)el.onclick=e=>{if(NEEDWHO.includes(id)&&DB&&myId&&!myPid()&&penHolder()!==myId){who.mode='search';who.q='';openWho();toast('Indiquez d\'abord quel joueur vous êtes');return}return f(e)}};
   const now=()=>Date.now();
-  on('penTakeTV',async()=>{const h=penHolder();if(h&&!penStale()){toast('La plume vient d\'être prise.');return}await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(h?`récupère la plume de @@${h}@@`:'prend la plume');save(true);if(location.hash)location.hash='';else render()});
+  on('penTakeTV',async()=>{const h=penHolder();if(h&&!penStale()){toast('La plume vient d\'être prise.');return}if(!await penGrab({uid:myId,at:now(),beat:now(),req:null},h?`récupère la plume de @@${h}@@`:'prend la plume'))return;if(location.hash)location.hash='';else render()});
   on('penAskTV',async()=>{await penUpd({req:{uid:myId,at:now(),pid:myPid()||null,dn:devLabel(myId)}});toast('Demande envoyée');render()});
-  on('penTake',async()=>{if(penHolder()&&!penStale()){toast('La plume vient d\'être prise.');return}await penSet({uid:myId,at:now(),beat:now(),req:null});addLog('prend la plume');save(true);render()});
-  on('penTakeStale',async()=>{const from=penHolder(),m=Math.round((now()-lastBeat.at)/60000);await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(`récupère la plume de @@${from}@@, inactif depuis ${m} min`);save(true);render()});
-  on('penIcon',async()=>{const h=penHolder();if(penMineElsewhere()){const b=document.getElementById('penHere');if(b){b.click();return}const from=penDevOf(pen);await penSet({uid:myId,at:now(),beat:now(),req:pen.req||null});addLog(`déplace sa plume${from?` de « ${from} »`:''} vers « ${devLabel(myId)} »`);save(true);toast('✒️ La plume est maintenant sur cet appareil');render();return}if(h===myId){addLog('rend la plume');save(true);await penSet({uid:null,at:now(),beat:0,req:null});toast('Plume rendue');render()}else if(!h||penStale()){await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(h?`récupère la plume de @@${h}@@`:'prend la plume');save(true);toast('✒️ Vous tenez la plume');render()}else{const w=document.querySelector('.penbar.other');if(w){w.scrollIntoView({block:'center',behavior:'smooth'});w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}});
-  on('penHere',async()=>{if(!penMineElsewhere()&&penHolder()){render();return}const from=penDevOf(pen),rq=pen&&pen.req||null;await penSet({uid:myId,at:now(),beat:now(),req:rq});addLog(`déplace sa plume${from?` de « ${from} »`:''} vers « ${devLabel(myId)} »`);save(true);toast('✒️ La plume est maintenant sur cet appareil');render()});
+  on('penTake',async()=>{if(penHolder()&&!penStale()){toast('La plume vient d\'être prise.');return}if(await penGrab({uid:myId,at:now(),beat:now(),req:null},'prend la plume'))render()});
+  on('penTakeStale',async()=>{const from=penHolder(),m=Math.round((now()-lastBeat.at)/60000);if(await penGrab({uid:myId,at:now(),beat:now(),req:null},`récupère la plume de @@${from}@@, inactif depuis ${m} min`))render()});
+  on('penIcon',async()=>{const h=penHolder();if(penMineElsewhere()){if(ui.penHereNo){ui.penHereNo=null;paintPen();const w=document.querySelector('.penbar.mine2');if(w)w.scrollIntoView({block:'center',behavior:'smooth'});return}await penMoveHere();return}if(h===myId){addLog('rend la plume');save(true);await penSet({uid:null,at:now(),beat:0,req:null});toast('Plume rendue');render()}else if(!h||penStale()){if(await penGrab({uid:myId,at:now(),beat:now(),req:null},h?`récupère la plume de @@${h}@@`:'prend la plume')){toast('✒️ Vous tenez la plume');render()}}else{const w=document.querySelector('.penbar.other');if(w){w.scrollIntoView({block:'center',behavior:'smooth'});w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}});
+  on('penHere',()=>penMoveHere());
+  on('penHereNo',()=>{ui.penHereNo=pen&&pen.at||1;paintPen()});
   on('devRen',()=>{ui.devRen=devLabel(myId);paintPen();const i=document.getElementById('devRenIn');if(i){i.focus();i.select()}});
   on('devRenNo',()=>{ui.devRen=null;paintPen()});
   on('devRenOk',async()=>{const i=document.getElementById('devRenIn'),v=String(i&&i.value||'').trim().slice(0,30);ui.devRen=null;if(v&&devCol&&myId){const d=Object.assign({},devices[myId]||{},{dn:v});devices[myId]=d;try{await devCol.doc(myId).set(d)}catch(e){toast('Nom non enregistré : vérifiez la connexion.')}if(pen&&pen.uid===myId){try{await penRef.update({dn:v})}catch(e){}}}paintPen()});
@@ -779,7 +800,7 @@ function bindPen(){
   on('penReclaim',()=>{ui.confirmReclaim=true;paintPen()});
   {const el=document.getElementById('penLostOk');if(el)el.onclick=()=>{ui.penLost=false;paintPen()}}
   on('penReclaimNo',()=>{ui.confirmReclaim=false;paintPen()});
-  on('penReclaimYes',async()=>{const from=penHolder();ui.confirmReclaim=false;await penSet({uid:myId,at:now(),beat:now(),req:null});addLog(`reprend la plume à @@${from}@@ (capitaine)`);save(true);render();toast('Vous tenez la plume')});
+  on('penReclaimYes',async()=>{const from=penHolder();ui.confirmReclaim=false;if(await penGrab({uid:myId,at:now(),beat:now(),req:null},`reprend la plume à @@${from}@@ (capitaine)`)){render();toast('Vous tenez la plume')}});
 }
 function onPenSnap(d){
   const before=pen; pen=d||null;
@@ -787,11 +808,12 @@ function onPenSnap(d){
   resolveNames();
   if(pen&&pen.beat!==lastBeat.beat) lastBeat={beat:pen.beat,at:Date.now()};
   const was=before&&before.uid===myId, is=pen&&pen.uid===myId;
-  if((is||penMineElsewhere())&&pen.req&&pen.req.uid&&!(before&&before.req&&before.req.at===pen.req.at)){toast(`🙋 ${nameOf(pen.req.uid)} demande la plume`);whistle()}
+  if(is&&pen.req&&pen.req.uid&&!(before&&before.req&&before.req.at===pen.req.at)){toast(`🙋 ${nameOf(pen.req.uid)} demande la plume`);whistle()}
   if(pen&&pen.refused&&pen.refused.uid===myId&&!(before&&before.refused&&before.refused.at===pen.refused.at)) toast('🚫 Demande de plume refusée');
-  if(pen&&pen.lost&&(pen.lost.uid===myId||(pen.lost.pid&&pen.lost.pid===myPid()))&&!(before&&before.lost&&before.lost.at===pen.lost.at)&&Date.now()-pen.lost.at<3600000){ui.penLost=true;toast('⏳ Plume libérée après 30 min sans saisie');whistle()}
+  if(pen&&pen.lost&&pen.lost.uid===myId&&!(before&&before.lost&&before.lost.at===pen.lost.at)&&Date.now()-pen.lost.at<3600000){ui.penLost=true;toast('⏳ Plume libérée après 30 min sans saisie');whistle()}
   if(!was&&is&&before){toast('✍️ Vous tenez la plume');setTimeout(autoTreasGame,400)}
   if(was&&!is&&pen&&pen.uid) toast(penMineElsewhere()?`✒️ Votre plume est passée sur « ${penDevOf(pen)} » : ici, lecture seule`:`La plume est passée à ${penName(pen)}`);
+  if(!was&&!is&&penMineElsewhere()&&!(before&&before.uid===pen.uid)&&!ui.penHereNo&&canWrite) toast(`✒️ Votre plume est sur « ${penDevOf(pen)} ». Vous pouvez la déplacer sur cet appareil.`);
   keepWake();
   if(!!was!==!!is) softRender(); else paintPen();
 }
@@ -805,9 +827,30 @@ function save(force){
   penAct();
   if(ref&&canWrite){dirty=true;clearTimeout(timer);timer=setTimeout(flush,200)}
 }
+/* v141 : garde-fou. Chaque écriture porte un numéro (rev). Avant d'écrire, on relit la base :
+   si elle a changé depuis la dernière version vue par cet appareil (appareil en retard, sorti de veille…),
+   on n'écrase rien, on reprend la version de la base et on garde notre copie à part. */
+let baseRev=0,gameSeen=false;
+/* v142 : sur le site public, une lecture servie par le cache = hors connexion : on n'écrit pas à l'aveugle */
+const STRICT_OFFLINE=!!window.SKULL_FIREBASE;
+/* v142 : relire la partie sur la base avant de prendre ou déplacer la plume : on repart de ce qui est déjà saisi, on n'envoie jamais sa copie locale */
+async function pullFresh(){if(!ref||typeof ref.get!=='function')return true;let cur=null;try{cur=await ref.get()}catch(e){return !STRICT_OFFLINE}
+  if(STRICT_OFFLINE&&cur&&cur.metadata&&cur.metadata.fromCache)return false;
+  if(cur&&cur.exists){const s=normalize(clone(cur.data()));if(s){keepRescue(state,s);state=s;baseRev=+s.rev||0;saveJSON(SKEY(),state)}}
+  gameSeen=true;clearTimeout(timer);dirty=false;return true}
 async function flush(){
-  if(writing||!dirty) return; writing=true; dirty=false;
-  try{await ref.set(JSON.parse(JSON.stringify(state)))}
+  if(writing||!dirty) return;
+  /* v142 : tant que cet appareil n'a pas reçu la partie depuis la base, il n'envoie rien (sinon sa copie locale, vide ou ancienne, écraserait la partie) */
+  if(ref&&!gameSeen){clearTimeout(timer);timer=setTimeout(flush,1500);return}
+  writing=true; dirty=false;
+  try{
+    if(ref&&typeof ref.get==='function'){let cur=null,bad=false;try{cur=await ref.get()}catch(e){cur=null;bad=true}
+      if(STRICT_OFFLINE&&(bad||(cur&&cur.metadata&&cur.metadata.fromCache))){dirty=true;writing=false;sync='warn';paintSync();clearTimeout(timer);timer=setTimeout(flush,4000);return}
+      const r=cur&&cur.exists&&!(cur.metadata&&cur.metadata.fromCache)?(+(cur.data()||{}).rev||0):0;
+      if(r>baseRev){const s=normalize(clone(cur.data()));if(s){saveJSON(SKEY()+'-ecartee',{at:Date.now(),tid:TID,state:clone(state)});const lost=nR(state)>0||(state.draft&&Object.keys(state.draft.entries||{}).length>0&&state.phase==='game');if(lost)jrnAdd('ecartee',clone(state),clone(s),'Copie de cet appareil écartée : la partie avait avancé ailleurs');state=s;baseRev=r;saveJSON(SKEY(),state);dirty=false;writing=false;
+        if(lost)toast('⚠️ Cet appareil était en retard : la partie avait avancé ailleurs. Rien n\'a été écrasé, refaites votre dernière saisie.');softRender();return}}}
+    state.rev=Math.max(baseRev,+state.rev||0)+1;baseRev=state.rev;
+    await ref.set(JSON.parse(JSON.stringify(state)))}
   catch(e){if(e&&e.code==='invalid_argument'){canWrite=false;render()}else{sync='warn';paintSync()}}
   writing=false; if(dirty) flush();
 }
@@ -821,7 +864,7 @@ async function connect(){
   db.collection('games').onSnapshot(q=>{const was=tablesRemote?new Set(tables.map(x=>x.id)):null; tables=q.docs.map(d=>({id:d.id,data:clone(d.data())})); tablesRemote=true; if(location.hash==='#parties') softRender(); if(location.hash==='#tv'){tvTablesChanged(was)}},()=>{});
   histCol.onSnapshot(q=>{history=q.docs.map(d=>clone(d.data())); histRemote=true; purgeOld(); if(['#historique','#joueurs','#tournoi'].includes(location.hash)||/^#profil/.test(location.hash)) softRender()},()=>{});
   profCol.onSnapshot(q=>{profiles=q.docs.map(d=>clone(d.data())); profRemote=true; ensureXlProfiles(q); migrateEmo(q); maybeWho(); if(location.hash==='#joueurs'||location.hash==='#tournoi'||/^#profil/.test(location.hash)||state.phase==='setup'||ui.adding) softRender()},()=>{});
-  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;capSync();devSync();maybeWho();if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
+  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;capSync();devSync();maybeWho();setTimeout(maybeNews,1200);if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
   tickCol=db.collection('tickets');tickCol.onSnapshot(q=>{tickets=q.docs.map(d=>clone(d.data()));const b=document.querySelectorAll('.tkbadge');if(location.hash==='#joueurs'||b.length||amOwner)softRender()},()=>{});
   attachTable();
 }
@@ -829,23 +872,114 @@ let DB=null, tables=[], tablesRemote=false, unsubGame=null, unsubPen=null;
 function attachTable(){
   if(!DB) return;
   if(unsubGame) unsubGame(); if(unsubPen) unsubPen();
-  ref=DB.doc(gamePath(TID)); penRef=DB.doc(penPath(TID)); pen=null; lastBeat={beat:null,at:Date.now()}; snapN=0;
+  ref=DB.doc(gamePath(TID)); penRef=DB.doc(penPath(TID)); pen=null; baseRev=0; gameSeen=false; lastBeat={beat:null,at:Date.now()}; snapN=0;
   sync='connecting'; render();
   const slow=setTimeout(()=>{if(sync==='connecting'){sync='warn';paintSync()}},10000);
   const myRef=ref;
   unsubPen=penRef.onSnapshot(sn=>{onPenSnap(sn.exists?clone(sn.data()):null);if(autoPenFor&&autoPenFor===TID&&!(sn.metadata&&sn.metadata.fromCache)){autoPenFor=null;setTimeout(autoPen,300)}},()=>{});
   unsubGame=ref.onSnapshot(snap=>{
     if(myRef!==ref) return;
-    if(!snap.metadata.fromCache){clearTimeout(slow);sync='live'}
+    if(!snap.metadata.fromCache){clearTimeout(slow);sync='live';gameSeen=true}
     if(snap.metadata.hasPendingWrites||dirty||writing){paintSync();return}
     const before=state;
-    if(snap.exists){const s=normalize(clone(snap.data())); if(s){keepRescue(before,s);state=s; saveJSON(SKEY(),state)}}
+    if(snap.exists){const s=normalize(clone(snap.data())); if(s){keepRescue(before,s);state=s;baseRev=+s.rev||0; saveJSON(SKEY(),state)}}
     else if(canWrite&&!snap.metadata.fromCache&&state.phase==='game'){save()}
     snapN++; if(snapN>1) remoteEffects(before,state);
     softRender();
   },()=>{sync='warn';paintSync()});
 }
 function clone(x){return JSON.parse(JSON.stringify(x))}
+/* Nouveautés : fenêtre à l'ouverture, une fois par appareil et par profil de joueur, pour chaque version.
+   Pour une nouvelle version : changer APP_VERSION, APP_DATE et le texte de APP_NEWS. */
+const APP_VERSION='3.0',APP_DATE='3 décembre 2026';
+const APP_NEWS=[
+  ['✒️','La plume est liée à l\'appareil','Si vous ouvrez la partie sur un autre appareil, l\'appli vous propose d\'y déplacer votre plume. Rien de ce qui a été saisi n\'est effacé : la partie est relue sur le carnet partagé avant le déplacement.'],
+  ['🛡️','Plus de partie écrasée','Un appareil en retard, endormi ou sans connexion ne peut plus remplacer la partie par sa vieille copie.'],
+  ['🛟','Sauvegarde de chaque manche','Avant et après chaque manche validée, corrigée ou annulée. Les corrections sont marquées ✏️ et l\'ancienne version reste visible. Onglet Parties → « Sauvegardes des manches » pour télécharger ou remettre une version.']];
+let newsShown=false;
+function newsKey(){return `skullking-v1-news-${APP_VERSION}-${myPid()||'sans-profil'}`}
+function maybeNews(){try{if(newsShown||window.__noNews||location.hash==='#tv')return;
+  if(DB&&!devLoaded)return;
+  if(localStorage.getItem(newsKey()))return;
+  if(document.querySelector('.overlay')){setTimeout(maybeNews,4000);return}
+  newsShown=true;const ov=document.createElement('div');ov.className='overlay newsov';
+  ov.innerHTML=`<div class="box newsbox" role="dialog" aria-labelledby="newsT"><h2 id="newsT">🏴‍☠️ Nouveautés · version ${esc(APP_VERSION)}</h2><p class="sub" style="margin:0">Mise à jour du ${esc(APP_DATE)}</p>
+    <ul class="newslist">${APP_NEWS.map(([i,t,d])=>`<li><span class="newsi">${i}</span><span><b>${esc(t)}</b><br><span class="sub">${esc(d)}</span></span></li>`).join('')}</ul>
+    <button class="btn primary" id="newsOk">Compris, à l'abordage !</button></div>`;
+  document.body.appendChild(ov);
+  const close=()=>{try{localStorage.setItem(newsKey(),String(Date.now()))}catch(e){}ov.remove()};
+  ov.querySelector('#newsOk').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
+}catch(e){}}
+/* v142 : journal des manches. À chaque manche validée, corrigée ou annulée (et à chaque restauration / copie écartée),
+   une copie horodatée de la partie AVANT et APRÈS est gardée : sur le carnet partagé (collection manches_AAAAMMJJ,
+   une par jour, pour toutes les tables) et sur l'appareil (12 dernières). On peut la télécharger ou la remettre en place. */
+const JRN_LOCAL='skullking-v1-manches',JRN_MAX=12;
+const JRN_KIND={sentence:'Sentence du tribunal',manche:'Manche validée',correction:'Manche corrigée',annulation:'Manche annulée',fin:'Partie terminée',nouvelle:'Nouvelle partie sur la table',suppression:'Partie supprimée',ecartee:'Copie écartée (appareil en retard)',restauration:'Restauration'};
+let jrn={day:null,list:[],unsub:null,open:false,err:null,sure:null,remote:false};
+function jrnDay(t){const d=new Date(t);return ''+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')}
+function jrnColName(day){return 'manches_'+day}
+function jrnMerge(a,b){const m=new Map();(a||[]).concat(b||[]).forEach(e=>{if(e&&e.id)m.set(e.id,e)});return [...m.values()].sort((x,y)=>(y.at||0)-(x.at||0))}
+function jrnAdd(kind,before,after,label,tid,extra){try{
+  const at=Date.now(),me=myPid()&&profiles.find(x=>x.id===myPid()),ref0=after||before||{},t=tid||TID;
+  const e={id:`${t}_${at.toString(36)}_${kind}`,at,day:jrnDay(at),kind,label:String(label||'').slice(0,200),tid:t,table:tableName(ref0,t),gid:ref0.gameId||null,n:nR(after||before),uid:myId||null,who:me?dispName(me):(myName||''),dev:myId?devLabel(myId):'',before:before?clone(before):null,after:after?clone(after):null};if(extra)Object.assign(e,clone(extra));
+  let L=loadJSON(JRN_LOCAL)||[];L.push(e);L=L.slice(-JRN_MAX);
+  while(L.length){try{localStorage.setItem(JRN_LOCAL,JSON.stringify(L));break}catch(x){L.shift()}}
+  if(DB&&canWrite){try{DB.collection(jrnColName(e.day)).doc(e.id).set(clone(e)).catch(err=>{jrn.err=(err&&err.code)||'erreur';paintJrn()})}catch(x){}}
+  if(jrn.day===e.day){jrn.list=jrnMerge(jrn.list,[e]);paintJrn()}
+}catch(x){}}
+function jrnStop(){if(jrn.unsub){try{jrn.unsub()}catch(e){}jrn.unsub=null}}
+function jrnOpenDay(day){if(jrn.unsub&&jrn.day===day)return;jrnStop();jrn.day=day;jrn.err=null;jrn.remote=false;jrn.sure=null;
+  jrn.list=jrnMerge([],(loadJSON(JRN_LOCAL)||[]).filter(e=>e.day===day));paintJrn();
+  if(DB){try{jrn.unsub=DB.collection(jrnColName(day)).onSnapshot(q=>{if(jrn.day!==day)return;jrn.list=jrnMerge(jrn.list,q.docs.map(d=>clone(d.data())));jrn.remote=true;jrn.err=null;paintJrn()},err=>{jrn.err=(err&&err.code)||'erreur';paintJrn()})}catch(e){jrn.err='erreur'}}}
+function jrnShift(d){const t=new Date(+jrn.day.slice(0,4),+jrn.day.slice(4,6)-1,+jrn.day.slice(6,8)+d,12);jrnOpenDay(jrnDay(t.getTime()))}
+function jrnHTML(){return `<section class="panel" id="jrnsec"><details id="jrnDet" ${jrn.open?'open':''}><summary><h2 style="display:inline">🛟 Sauvegardes des manches</h2></summary>
+  <p class="sub">À chaque manche validée, corrigée ou annulée, une copie de la partie <b>avant et après</b> est gardée, avec l'heure et l'appareil. En cas de perte, téléchargez une copie ou remettez-la en place.</p><div id="jrnbody"></div></details></section>`}
+function jrnEntryTxt(e){if(!e)return '—';return `${e.tricks}/${e.bid}${e.pirates?` 💀×${e.pirates}`:''}${e.mermaid?' 🧜‍♀️':''}`}
+function jrnDiff(oldE,newE,players){const out=[];(players||[]).forEach(p=>{const a=oldE&&oldE[p.id],b=newE&&newE[p.id];const ta=a?jrnEntryTxt(a):'absent',tb=b?jrnEntryTxt(b):'absent';if(ta!==tb)out.push(`${p.name} ${ta} → ${tb}`)});return out}
+function jrnLinkHTML(){return `<a class="jrnlink" href="#parties" data-jrnlink="1">🛟 Sauvegardes des manches</a>`}
+function jrnSum(st){if(!st||!Array.isArray(st.players))return '';try{const t=totalsOf(st);return st.players.map(p=>`${p.name} ${t[p.id]!=null?t[p.id]:0}`).join(' · ')}catch(e){return st.players.map(p=>p.name).join(', ')}}
+function jrnCanRestore(e){return !!(canWrite&&ref&&e&&e.tid===TID&&(amOwner||iHold()||!penHolder()||penStale()))}
+function paintJrn(){const b=document.getElementById('jrnbody');if(!b)return;
+  const day=jrn.day||jrnDay(Date.now()),d=new Date(+day.slice(0,4),+day.slice(4,6)-1,+day.slice(6,8));
+  const today=day===jrnDay(Date.now());
+  let h=`<div class="jrnnav"><button class="btn ghost small" id="jrnPrev">◀ Jour d'avant</button><b>${esc(d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}))}</b>${today?'':'<button class="btn ghost small" id="jrnNext">Jour d\'après ▶</button>'}</div>`;
+  if(jrn.err)h+=`<p class="sub" style="color:var(--warn)">Le carnet partagé ne donne pas accès aux sauvegardes (${esc(jrn.err)}). Seules celles gardées sur cet appareil s'affichent.</p>`;
+  else if(DB&&!jrn.remote)h+='<p class="sub">Lecture du carnet partagé…</p>';
+  if(!jrn.list.length)h+='<p class="sub">Aucune sauvegarde ce jour-là.</p>';
+  else h+=`<ol class="jrnlist">${jrn.list.slice(0,80).map(e=>{const st=e.after||e.before,tbl=tables.some(x=>x.id===e.tid)||e.tid===TID;
+    const can=jrnCanRestore(e),sa=jrn.sure===e.id+':after',sb=jrn.sure===e.id+':before';
+    const same=x=>x.tid===e.tid&&(x.gid||null)===(e.gid||null)&&x.round!=null&&x.round===e.round;
+    const rep=e.round!=null&&(e.kind==='manche'||e.kind==='correction')?jrn.list.slice().reverse().find(x=>x.kind==='correction'&&x.at>e.at&&same(x)):null;
+    const prv=e.kind==='correction'?jrn.list.find(x=>x.at<e.at&&same(x)&&(x.kind==='manche'||x.kind==='correction')):null;
+    const prvAt=prv?prv.at:e.replacesAt;
+    return `<li class="k-${esc(e.kind)}${rep?' replaced':''}"><span class="jt">${e.kind==='correction'?'<span class="jbadge">✏️ CORRECTION</span> ':''}${hhmm(e.at)} · ${esc(e.table||'')} · ${esc(e.label||JRN_KIND[e.kind]||e.kind)}</span>
+      ${e.kind==='correction'?`<span class="sub">Remplace ${prvAt?`la version de ${hhmm(prvAt)}`:'la version précédente'} (gardée ci-dessous et dans « état avant »).</span>`:''}
+      ${rep?`<span class="sub jrep">⚠️ Version remplacée par la correction de ${hhmm(rep.at)}.</span>`:''}
+      <span class="sub">${e.who?`par ${esc(e.who)}`:''}${e.dev?` (${esc(e.dev)})`:''} · après : ${e.after?`${nR(e.after)} manche${nR(e.after)>1?'s':''}`:'—'} · avant : ${e.before?`${nR(e.before)} manche${nR(e.before)>1?'s':''}`:'—'}</span>
+      ${st?`<span class="sub">${esc(jrnSum(st))}</span>`:''}
+      <span class="row"><button class="btn small" data-jdl="${esc(e.id)}">💾 Télécharger</button>
+      ${can?(sa||sb?`<button class="btn danger small" data-jyes="${esc(jrn.sure)}">Oui, remettre ${nR(sa?e.after:e.before)} manche${nR(sa?e.after:e.before)>1?'s':''} pour tout le monde</button><button class="btn ghost small" data-jno="1">Annuler</button>`
+        :`${e.after?`<button class="btn small" data-jask="${esc(e.id)}:after">♻️ Remettre l'état après</button>`:''}${e.before?`<button class="btn ghost small" data-jask="${esc(e.id)}:before">↩︎ Remettre l'état avant</button>`:''}`)
+        :(e.tid!==TID&&tbl?`<button class="btn ghost small" data-jopen="${esc(e.tid)}">Ouvrir cette partie pour restaurer</button>`:e.tid!==TID?'<span class="sub">Table fermée : téléchargez la copie.</span>':'<span class="sub">Pour restaurer, il faut tenir la plume (ou être capitaine).</span>')}</span></li>`}).join('')}</ol>`;
+  b.innerHTML=h;
+  const on=(id,f)=>{const el=document.getElementById(id);if(el)el.onclick=f};
+  on('jrnPrev',()=>jrnShift(-1));on('jrnNext',()=>jrnShift(1));
+  const find=id=>jrn.list.find(x=>x.id===id);
+  b.querySelectorAll('[data-jdl]').forEach(x=>x.onclick=async()=>{const e=find(x.dataset.jdl);if(!e)return;const data=JSON.stringify(e,null,1),fn=`skull-king-sauvegarde-${e.tid}-${new Date(e.at).toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;
+    try{if(downloads)await downloads.save({filename:fn,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click()}}catch(err){toast('Téléchargement impossible')}});
+  b.querySelectorAll('[data-jask]').forEach(x=>x.onclick=()=>{jrn.sure=x.dataset.jask;paintJrn()});
+  b.querySelectorAll('[data-jno]').forEach(x=>x.onclick=()=>{jrn.sure=null;paintJrn()});
+  b.querySelectorAll('[data-jopen]').forEach(x=>x.onclick=()=>selectTable(x.dataset.jopen,true));
+  b.querySelectorAll('[data-jyes]').forEach(x=>x.onclick=async()=>{const [id,which]=x.dataset.jyes.split(':');jrn.sure=null;const e=find(id);if(e)await jrnRestore(e,which);paintJrn()});
+}
+async function jrnRestore(e,which){const st=normalize(clone(e[which]||null));if(!st||e.tid!==TID){toast('Restauration impossible');return}
+  if(!await pullFresh()){toast('📶 Pas de connexion : rien n\'a été changé. Réessayez dans un instant.');return}
+  if(!jrnCanRestore(e)){toast('Pour restaurer, il faut tenir la plume (ou être capitaine).');return}
+  const cur=clone(state);saveJSON(SKEY()+'-avant-restauration',{at:Date.now(),tid:TID,state:cur});
+  state=st;const n=nR(st);addLog(`remet la sauvegarde de ${hhmm(e.at)} (${n} manche${n>1?'s':''})`);
+  jrnAdd('restauration',cur,clone(state),`Remise en place de la sauvegarde de ${hhmm(e.at)} (${n} manche${n>1?'s':''})`);
+  saveJSON(SKEY(),state);clearTimeout(timer);dirty=true;await flush();toast(`♻️ Partie remise à l'état de ${hhmm(e.at)} : ${n} manche${n>1?'s':''}`);render()}
+document.addEventListener('click',ev=>{const a=ev.target&&ev.target.closest&&ev.target.closest('[data-jrnlink]');if(a){jrn.open=true;if(location.hash==='#parties'){render();const s=document.getElementById('jrnsec');s&&s.scrollIntoView({behavior:'smooth'})}}});
 /* secours : si la base renvoie une partie qui a perdu des manches, on garde la copie plus complète de cet appareil */
 function nR(s){return s&&s.phase==='game'&&Array.isArray(s.rounds)?s.rounds.length:0}
 function rescueKey(){return SKEY()+'-secours'}
@@ -866,11 +1000,14 @@ function paintRescue(){let el=document.getElementById('rescue');const r=loadJSON
   on('rescueNo',()=>{ui.rescueSure=false;paintRescue()});
   on('rescueHide',()=>{ui.rescueHidden=r.at;el.remove()});
   on('rescueDl',async()=>{const data=JSON.stringify(r,null,1),fn=`skull-king-secours-${TID}-${new Date(r.at).toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;try{if(downloads)await downloads.save({filename:fn,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click()}}catch(e){toast('Téléchargement impossible')}});
-  on('rescueYes',async()=>{ui.rescueSure=false;saveJSON(SKEY()+'-avant-restauration',{at:Date.now(),tid:TID,state:clone(state)});
+  on('rescueYes',async()=>{ui.rescueSure=false;if(!await pullFresh()){toast('📶 Pas de connexion : rien n\'a été changé.');return}saveJSON(SKEY()+'-avant-restauration',{at:Date.now(),tid:TID,state:clone(state)});jrnAdd('restauration',clone(state),normalize(clone(st)),`Copie de secours de cet appareil remise en place (${n} manches)`);
     const back=normalize(clone(st));if(!back)return;state=back;addLog(`restaure la copie de secours (${n} manches)`);
     try{localStorage.removeItem(rescueKey())}catch(e){}
     clearTimeout(timer);dirty=true;await flush();saveJSON(SKEY(),state);toast(`♻️ Partie restaurée : ${n} manches`);el.remove();render()});
 }
+/* nom proposé d'office : « Table N », le plus petit numéro libre parmi les parties ouvertes (modifiable) */
+function suggestName(skip){const used=new Set();tables.forEach(t=>{if(!t.data||!Array.isArray(t.data.players)||(skip!==false&&t.id===TID))return;const st=normalize(clone(t.data));if(!st||(st.phase!=='game'&&!st.players.length))return;const m=/^table\s*(\d+)/i.exec(String(st.name||(t.id==='current'?'Table 1':'')).trim());if(m)used.add(+m[1])});
+  let k=1;while(used.has(k))k++;let d='';try{d=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}catch(e){}return `Table ${k}${d?' · '+d:''}`}
 function tableName(st,t){st=st||state;t=t||TID;return st.name||(t==='current'?'Table 1':'Nouvelle table')}
 async function selectTable(t,keep){keep=keep||location.hash==='#tv';tvNewHide();
   if(dirty&&ref){clearTimeout(timer);await flush()}
@@ -999,7 +1136,7 @@ Object.assign(CEMO,{
   vague:{fb:'🌊',t:'Vague et surfeur',svg:'<path d="M0 64 V44 C10 46 14 34 24 24 C34 14 50 12 58 20 C62 24 60 30 55 29 C51 28 52 22 46 22 C38 22 32 32 34 42 C36 50 46 52 64 48 V64 Z" fill="#1e88e5"/><path d="M0 64 V52 C14 54 22 50 30 54 C40 58 52 56 64 54 V64 Z" fill="#1565c0"/><path d="M24 24 C34 14 50 12 58 20 C62 24 60 30 55 29 C57 25 54 19 47 18 C38 17 32 22 28 28 Z" fill="#e3f2fd"/><g class="a-fx a-drop" fill="#bbdefb"><circle cx="60" cy="16" r="1.6"/><circle cx="54" cy="12" r="1.2"/><circle cx="63" cy="22" r="1"/></g><g class="a-surf" style="transform-origin:16px 44px"><path d="M4 46 C10 42 22 41 28 43 C22 46 10 47 4 46 Z" fill="#ffca28" stroke="#c79100" stroke-width=".8"/><path d="M15 42 L13 35 M17 42 L19 35" stroke="#263238" stroke-width="2.2" stroke-linecap="round"/><path d="M14 36 L16 27 L18 36 Z" fill="#e53935"/><path d="M16 30 L9 27 M16 30 L23 26" stroke="#f2c18d" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.5" cy="24.5" r="3" fill="#f2c18d"/><path d="M13.5 24 C14 20 19 20 19.5 23.5 Z" fill="#5d4037"/></g>'},
   cocktail:{fb:'🍸',t:'Cocktail pétillant',svg:'<g class="a-fx a-bub" fill="#fff" opacity=".85"><circle cx="28" cy="22" r="1.4"/><circle cx="34" cy="20" r="1"/><circle cx="31" cy="16" r="1.2"/></g><g class="a-sway2" style="transform-origin:32px 60px"><path d="M8 10 L56 10 L32 36 Z" fill="#e1f5fe" opacity=".35" stroke="#b3e5fc" stroke-width="1.4"/><path class="a-liq" d="M13 15 L51 15 L32 35.5 Z" fill="#ec407a"/><path d="M13 15 L51 15" stroke="#f8bbd0" stroke-width="1.5"/><path d="M32 36 V54" stroke="#b3e5fc" stroke-width="2.4"/><ellipse cx="32" cy="56" rx="12" ry="3" fill="#b3e5fc"/><path d="M44 4 L24 30" stroke="#8d6e63" stroke-width="1.5"/><circle cx="38" cy="12" r="4" fill="#7cb342" stroke="#33691e" stroke-width="1"/><circle cx="38.6" cy="11.6" r="1.3" fill="#e53935"/><path d="M50 10 A8 8 0 0 1 62 18 L50 10 Z" fill="#ffeb3b" stroke="#fbc02d" stroke-width="1"/><path d="M56 6 L52 24" stroke="#00bcd4" stroke-width="2.2" stroke-linecap="round"/></g>'},
   zombie:{fb:'🧟',t:'Zombie traînard',svg:'<g class="a-shamble" style="transform-origin:30px 62px"><path d="M18 62 L20 40 L40 40 L42 62 Z" fill="#5d4037"/><path d="M20 40 L40 40 L41 52 L36 49 L32 54 L28 49 L23 53 L19 50 Z" fill="#6d8f3c"/><path d="M22 40 L23 62 M37 40 L37 62" stroke="#3e2723" stroke-width="1"/><g class="a-arms" style="transform-origin:38px 43px"><path d="M36 43 L58 41" stroke="#8bc34a" stroke-width="5.5" stroke-linecap="round"/><path d="M34 48 L57 48" stroke="#7cb342" stroke-width="5.5" stroke-linecap="round"/><path d="M58 39 l4 -1 M58 42 l4 0 M57 46 l4 0 M57 49 l4 1" stroke="#7cb342" stroke-width="1.6" stroke-linecap="round"/></g><path d="M16 24 C16 10 44 10 44 24 C44 34 38 40 30 40 C22 40 16 34 16 24 Z" fill="#8bc34a"/><path d="M15 18 L18 8 L22 14 L26 6 L30 13 L34 6 L37 14 L42 9 L44 18 C38 14 22 14 15 18 Z" fill="#3e2723"/><circle cx="24" cy="25" r="4.5" fill="#fffde7"/><circle cx="37" cy="25" r="3.2" fill="#fffde7"/><circle cx="25" cy="26" r="1.6" fill="#c62828"/><circle cx="37.4" cy="25.6" r="1.2" fill="#c62828"/><path d="M22 34 L38 33" stroke="#33691e" stroke-width="2" stroke-linecap="round"/><path d="M25 32 v4 M30 32 v4 M35 32 v4" stroke="#33691e" stroke-width="1"/><path d="M38 15 l4 4 M39.5 14.5 l-1 2.5 M41 16 l-1 2.5" stroke="#33691e" stroke-width=".9"/></g>'},
-  crane:{fb:'☠️',t:'Crâne de la sirène',svg:'<g class="a-tailf" style="transform-origin:50px 50px"><path d="M40 52 C48 54 54 50 56 44 C58 52 62 54 64 52 C62 58 56 60 52 58 C48 60 42 58 40 52 Z" fill="#26a69a"/><path d="M44 54 C48 55 52 53 54 50" stroke="#80cbc4" stroke-width="1" fill="none"/></g><path d="M8 52 L56 16 M8 16 L56 52" stroke="#efe6d2" stroke-width="6" stroke-linecap="round"/><circle cx="7" cy="14" r="3.5" fill="#efe6d2"/><circle cx="10" cy="11" r="3.5" fill="#efe6d2"/><circle cx="57" cy="54" r="3.5" fill="#efe6d2"/><circle cx="54" cy="57" r="3.5" fill="#efe6d2"/><circle cx="57" cy="14" r="3.5" fill="#efe6d2"/><circle cx="54" cy="11" r="3.5" fill="#efe6d2"/><circle cx="7" cy="54" r="3.5" fill="#efe6d2"/><circle cx="10" cy="57" r="3.5" fill="#efe6d2"/><path d="M14 28 C14 14 22 8 32 8 C42 8 50 14 50 28 C50 35 46 38 44 40 L20 40 C18 38 14 35 14 28 Z" fill="#f5efe0" stroke="#3e2723" stroke-width="1.5"/><ellipse cx="24" cy="27" rx="5.5" ry="6" fill="#1a0f08"/><ellipse cx="40" cy="27" rx="5.5" ry="6" fill="#1a0f08"/><path d="M32 32 L29 37 H35 Z" fill="#1a0f08"/><g class="a-jaw"><path d="M20 40 H44 L42 47 C38 50 26 50 22 47 Z" fill="#f5efe0" stroke="#3e2723" stroke-width="1.5"/><path d="M25 40 v6 M29 40 v7 M33 40 v7 M37 40 v6 M41 40 v5" stroke="#3e2723" stroke-width="1.2"/></g><path d="M18 10 C20 4 28 4 30 8 C26 7 22 8 18 10 Z" fill="#26a69a"/><circle cx="24" cy="6" r="1.5" fill="#ffe082"/>'},
+  crane:{fb:'☠️',t:'Crâne de la sirène',svg:'<g transform="translate(32 32) scale(.78) translate(-32 -32)"><g class="a-tailf" style="transform-origin:50px 50px"><path d="M40 52 C48 54 54 50 56 44 C58 52 62 54 64 52 C62 58 56 60 52 58 C48 60 42 58 40 52 Z" fill="#26a69a"/><path d="M44 54 C48 55 52 53 54 50" stroke="#80cbc4" stroke-width="1" fill="none"/></g><path d="M8 52 L56 16 M8 16 L56 52" stroke="#efe6d2" stroke-width="6" stroke-linecap="round"/><circle cx="7" cy="14" r="3.5" fill="#efe6d2"/><circle cx="10" cy="11" r="3.5" fill="#efe6d2"/><circle cx="57" cy="54" r="3.5" fill="#efe6d2"/><circle cx="54" cy="57" r="3.5" fill="#efe6d2"/><circle cx="57" cy="14" r="3.5" fill="#efe6d2"/><circle cx="54" cy="11" r="3.5" fill="#efe6d2"/><circle cx="7" cy="54" r="3.5" fill="#efe6d2"/><circle cx="10" cy="57" r="3.5" fill="#efe6d2"/><path d="M14 28 C14 14 22 8 32 8 C42 8 50 14 50 28 C50 35 46 38 44 40 L20 40 C18 38 14 35 14 28 Z" fill="#f5efe0" stroke="#3e2723" stroke-width="1.5"/><ellipse cx="24" cy="27" rx="5.5" ry="6" fill="#1a0f08"/><ellipse cx="40" cy="27" rx="5.5" ry="6" fill="#1a0f08"/><path d="M32 32 L29 37 H35 Z" fill="#1a0f08"/><g class="a-jaw"><path d="M20 40 H44 L42 47 C38 50 26 50 22 47 Z" fill="#f5efe0" stroke="#3e2723" stroke-width="1.5"/><path d="M25 40 v6 M29 40 v7 M33 40 v7 M37 40 v6 M41 40 v5" stroke="#3e2723" stroke-width="1.2"/></g><path d="M18 10 C20 4 28 4 30 8 C26 7 22 8 18 10 Z" fill="#26a69a"/><circle cx="24" cy="6" r="1.5" fill="#ffe082"/></g>'},
   ballon:{fb:'⚽',t:'Ballon qui rebondit',svg:'<ellipse class="a-shadow" style="transform-origin:32px 60px" cx="32" cy="60" rx="14" ry="2.6" fill="#000" opacity=".3"/><g class="a-ball" style="transform-origin:32px 32px"><circle cx="32" cy="32" r="20" fill="#fafafa" stroke="#263238" stroke-width="1.6"/><path d="M32 23 L40 29 L37 38 L27 38 L24 29 Z" fill="#212121"/><path d="M32 12 L32 23 M40 29 L50 25 M37 38 L43 47 M27 38 L21 47 M24 29 L14 25" stroke="#263238" stroke-width="1.4"/><path d="M27 12.6 L32 12 L37 12.6 L35 16 L29 16 Z M48 20 L51.5 25 L50 30 L47 27 Z M16 20 L12.5 25 L14 30 L17 27 Z M40 50 L44 46 L47 46 L44 50.5 Z M24 50 L20 46 L17 46 L20 50.5 Z" fill="#212121"/><path d="M20 20 A16 16 0 0 1 30 15" stroke="#fff" stroke-width="2" fill="none" opacity=".8"/></g>'},
   cycliste:{fb:'🚴‍♀️',t:'Cycliste en échappée',svg:'<g class="a-fx a-speed" stroke="#93a7ad" stroke-width="1.6" stroke-linecap="round"><path d="M0 26 h5 M1 34 h4"/></g><g class="a-wheel" style="transform-origin:14px 48px"><circle cx="14" cy="48" r="11" fill="none" stroke="#263238" stroke-width="3"/><path d="M14 37 V59 M3 48 H25 M6 40 L22 56 M22 40 L6 56" stroke="#90a4ae" stroke-width=".9"/></g><g class="a-wheel" style="transform-origin:50px 48px"><circle cx="50" cy="48" r="11" fill="none" stroke="#263238" stroke-width="3"/><path d="M50 37 V59 M39 48 H61 M42 40 L58 56 M58 40 L42 56" stroke="#90a4ae" stroke-width=".9"/></g><path d="M14 48 L28 48 L24 32 L44 32 L50 48 M28 48 L44 32 M24 32 L22 28 M44 32 L46 26 L50 26" stroke="#e91e63" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/><rect x="18" y="26" width="8" height="2.6" rx="1.3" fill="#263238"/><g class="a-crank" style="transform-origin:28px 48px"><path d="M28 48 L28 54" stroke="#455a64" stroke-width="2"/><rect x="25" y="53.5" width="6" height="2" fill="#263238"/></g><g class="a-ride"><path d="M23 26 C24 20 32 14 40 18" stroke="#7b1fa2" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M38 18 L46 26" stroke="#f2c18d" stroke-width="3.2" stroke-linecap="round"/><g class="a-legs" style="transform-origin:23px 27px"><path d="M23 27 L31 38 L28 48" stroke="#212121" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><circle cx="43" cy="12" r="5" fill="#f2c18d"/><path d="M37 11 C37 4 49 3 50 10 Z" fill="#ffeb3b" stroke="#f57f17" stroke-width="1"/><g class="a-pony" style="transform-origin:38px 11px"><path d="M38 11 C32 10 30 14 28 16 C32 16 35 14 38 13 Z" fill="#8d6e63"/></g></g>'},
   troll:{fb:'🧌',t:'Troll ronchon',svg:'<g class="a-grump" style="transform-origin:32px 60px"><path d="M6 30 L1 22 L10 26 Z M58 30 L63 22 L54 26 Z" fill="#7cb342"/><path d="M8 34 C8 14 18 6 32 6 C46 6 56 14 56 34 C56 50 46 60 32 60 C18 60 8 50 8 34 Z" fill="#8bc34a"/><path d="M24 7 C26 1 30 4 32 0 C33 4 38 2 38 7 Z" fill="#5d4037"/><g class="a-brow"><path d="M15 24 L28 27 M49 24 L36 27" stroke="#33691e" stroke-width="4" stroke-linecap="round"/></g><circle cx="22" cy="30" r="3.2" fill="#fff"/><circle cx="42" cy="30" r="3.2" fill="#fff"/><circle cx="22.5" cy="30.6" r="1.6" fill="#111"/><circle cx="41.5" cy="30.6" r="1.6" fill="#111"/><path d="M26 32 C24 42 40 42 38 32 C36 38 28 38 26 32 Z" fill="#689f38"/><ellipse cx="32" cy="38" rx="7.5" ry="5" fill="#7cb342"/><circle cx="29" cy="39" r="1.3" fill="#33691e"/><circle cx="35" cy="39" r="1.3" fill="#33691e"/><path d="M19 48 C26 44 38 44 45 48" stroke="#33691e" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M21 48 L20 41 L24 47 Z M43 48 L44 41 L40 47 Z" fill="#fffde7" stroke="#9e9d24" stroke-width=".6"/></g>'},
@@ -1201,25 +1338,31 @@ function tableSVG(players,starterId,opts){
   const dealer=starterId?players[(players.findIndex(p=>p.id===starterId)-1+n)%n].id:null;
   let s=`<defs><radialGradient id="wood" cx="45%" cy="40%"><stop offset="0" stop-color="#7a5230"/><stop offset="1" stop-color="#4a2f1a"/></radialGradient></defs>`;
   {const sk=R*.95;s+=`<g class="tcenter${opts.spin?' tspin':''}"><circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#wood)" stroke="#2c1b0e" stroke-width="4"/><circle cx="${cx}" cy="${cy}" r="${R-14}" fill="none" stroke="#9b6c3f" stroke-opacity=".5" stroke-width="1.5"/>${skIcon('tskull').replace('<svg class=',`<svg x="${cx-sk/2}" y="${cy-sk/2}" width="${sk}" height="${sk}" opacity=".9" class=`)}</g>`}
+  /* cadre horizontal : s'élargit (jusqu'à +160 de chaque côté) pour qu'un nom long tienne en entier ; au-delà, la police du nom rétrécit */
+  const vxd=live?-170:big?-195:-90;let gx0=vxd,gx1=W-vxd;const cap0=vxd-160,cap1=W-vxd+160;
   players.forEach((p,i)=>{
     const a=-Math.PI/2+(i+(opts.rot||0)/2)*2*Math.PI/n, x=cx+rs*Math.cos(a), y=cy+rs*Math.sin(a);
     const st=p.id===starterId, dl=p.id===dealer;
     const tx=cx+rn*Math.cos(a), ty=cy+rn*Math.sin(a)+4;
     const anchor=Math.abs(Math.cos(a))<.3?'middle':Math.cos(a)>0?'start':'end';
-    const ml=big?15:11, nm0=p.name.length>ml?p.name.slice(0,ml-1)+'…':p.name, sk0=opts.stars&&opts.stars[p.id]||0,nm1=opts.treas===p.id?nm0+' 💰':nm0,nm=sk0?nm1+' '+(sk0>3?'💩×'+sk0:'💩'.repeat(sk0)):nm1, yo=big?(fs+8):0;
+    const ml=big?20:14, nm0=p.name.length>ml?p.name.slice(0,ml-1)+'…':p.name, sk0=opts.stars&&opts.stars[p.id]||0,nm1=opts.treas===p.id?nm0+' 💰':nm0,nm=sk0?nm1+' '+(sk0>3?'💩×'+sk0:'💩'.repeat(sk0)):nm1, yo=big?(fs+8):0;
     const yOff=Math.abs(Math.cos(a))<.3?(Math.sin(a)<0?-fs-(big?(st||dl?fs:0):0):fs+4):0;
     const arr=opts.arrive&&opts.arrive[p.id]!=null?` arrive" style="animation-delay:${opts.arrive[p.id]}ms`:'';
     s+=`<g class="seat ${st?'starter':''}${arr}" data-seat="${esc(p.id)}">
       ${st?`<circle class="ring" cx="${x}" cy="${y}" r="${sr+(big?9:5)}" fill="${big?'rgba(217,164,65,.25)':'none'}" stroke="#d9a441" stroke-width="${big?6:4}"/>`:''}
       <circle cx="${x}" cy="${y}" r="${sr}" fill="${st?'#3a2a10':'#1d3542'}" stroke="${dl&&big?'#ecdfc4':col(i)}" stroke-width="${big?3.5:2.5}" ${dl&&big?'stroke-dasharray="6 4"':''}/>
       ${(()=>{const ck=cemoKey(pe(p)),g=ck?1:glyphs(pe(p)).length,f=live?sr*(ck?1.5:g>1?Math.max(.5,1.5/g):1.3):(big?30:22)*(ck?1.15:g>1?Math.max(.42,1.25/g):1),w=live?sr*1.3:big?44:34;let eh=emoHTML(pe(p),p.id);if(live&&!opts.still)eh=eh.replace('class="ecombo','class="ecombo alive');return `<foreignObject x="${x-w}" y="${y-w}" width="${2*w}" height="${2*w}" class="semofo"><div xmlns="http://www.w3.org/1999/xhtml" class="semobox" style="font-size:${f.toFixed(1)}px">${eh}</div></foreignObject>`})()}
-      ${opts.bids?(()=>{const v=opts.bids[p.id],br=sr*.5,bx=cx+(rs-sr*.95)*Math.cos(a),by=cy+(rs-sr*.95)*Math.sin(a),C=v==null?['#4b6a78','#ecdfc4']:BIDC[Math.min(6,v)];return `<g class="bidb"><circle cx="${bx}" cy="${by}" r="${br}" fill="${C[0]}" stroke="#0d1b24" stroke-width="3"/><text x="${bx}" y="${by+br*.36}" text-anchor="middle" font-size="${(br*1.05).toFixed(1)}" font-weight="800" style="font-family:Barlow,sans-serif;fill:${C[1]}">${v==null?'?':v}</text></g>`})():''}
-      <text x="${tx}" y="${ty+yOff}" text-anchor="${anchor}" font-size="${fs}" font-weight="${st?700:500}" fill="${st?'#d9a441':'#ecdfc4'}">${esc(nm)}</text>
+      ${opts.recap&&opts.recap[p.id]?(()=>{const o=opts.recap[p.id],br=sr*.5,d0=rs-sr*.95,bx=cx+d0*Math.cos(a),by=cy+d0*Math.sin(a),d1=d0-br*2.35,px=cx+d1*Math.cos(a),py=cy+d1*Math.sin(a),ok=o.ok,w=br*2.3;
+        return `<g class="recapb"><rect x="${bx-w/2}" y="${by-br*.8}" width="${w}" height="${br*1.6}" rx="${br*.8}" fill="${ok?'#1f5c3a':'#5c1f24'}" stroke="${ok?'#5fd38a':'#ef7b6b'}" stroke-width="3"/><text x="${bx}" y="${by+br*.36}" text-anchor="middle" font-size="${(br*1.0).toFixed(1)}" font-weight="800" style="font-family:Barlow,sans-serif;fill:#fff">${o.t}/${o.b}</text>
+        <text x="${px}" y="${py+br*.4}" text-anchor="middle" font-size="${(br*1.15).toFixed(1)}" font-weight="800" stroke="#0d1b24" stroke-width="4" paint-order="stroke" style="font-family:Barlow,sans-serif;fill:${o.sc>0?'#6fcf97':o.sc<0?'#ef7b6b':'#93a7ad'}">${o.sc>0?'+'+o.sc:o.sc}${o.bz||''}</text></g>`})():''}
+      ${!opts.recap&&opts.bids?(()=>{const v=opts.bids[p.id],br=sr*.5,bx=cx+(rs-sr*.95)*Math.cos(a),by=cy+(rs-sr*.95)*Math.sin(a),C=v==null?['#4b6a78','#ecdfc4']:BIDC[Math.min(6,v)];return `<g class="bidb"><circle cx="${bx}" cy="${by}" r="${br}" fill="${C[0]}" stroke="#0d1b24" stroke-width="3"/><text x="${bx}" y="${by+br*.36}" text-anchor="middle" font-size="${(br*1.05).toFixed(1)}" font-weight="800" style="font-family:Barlow,sans-serif;fill:${C[1]}">${v==null?'?':v}</text></g>`})():''}
+      <text x="${tx}" y="${ty+yOff}" text-anchor="${anchor}" font-size="${(()=>{const est=[...nm].reduce((a,c)=>a+(c.codePointAt(0)>0x2000?1.15:/[A-ZMW]/.test(c)?.68:.55),0)*fs,av=anchor==='start'?cap1-tx-6:anchor==='end'?tx-cap0-6:2*Math.min(tx-cap0,cap1-tx)-12;
+        const f=est>av?Math.max(fs*.5,fs*av/est):fs,w=est*f/fs;if(anchor==='start')gx1=Math.max(gx1,tx+w+6);else if(anchor==='end')gx0=Math.min(gx0,tx-w-6);else{gx0=Math.min(gx0,tx-w/2-6);gx1=Math.max(gx1,tx+w/2+6)}return f===fs?fs:f.toFixed(1)})()}" font-weight="${st?700:500}" fill="${st?'#d9a441':'#ecdfc4'}">${esc(nm)}</text>
       ${st?`<text x="${tx}" y="${ty+yOff+fs+1}" text-anchor="${anchor}" font-size="${fs-(big?4:2)}" font-weight="700" fill="#d9a441">▶ COMMENCE</text>`:''}
       ${dl&&n>2?`<text x="${tx}" y="${ty+yOff+fs+1}" text-anchor="${anchor}" font-size="${fs-(big?4:2)}" font-weight="${big?700:400}" fill="${big?'#ecdfc4':'#93a7ad'}">🃏 DISTRIBUE</text>`:''}
     </g>`;
   });
-  return `<div class="tablewrap-svg"><svg class="roundtable ${opts.pick?'pick':''} ${opts.drag?'drag':''} ${live&&!opts.still?'alwayslive':''}" viewBox="${live?'-170 -120 '+(W+340)+' '+(H+240):big?'-195 -78 '+(W+390)+' '+(H+118):'-90 -14 '+(W+180)+' '+(H+28)}" role="img" aria-label="Table ronde : ordre des joueurs">${s}</svg></div>`;
+  return `<div class="tablewrap-svg"><svg class="roundtable ${opts.pick?'pick':''} ${opts.drag?'drag':''} ${live&&!opts.still?'alwayslive':''}" viewBox="${gx0.toFixed(0)+' '+(live?'-120':big?'-78':'-14')+' '+(gx1-gx0).toFixed(0)+' '+(live?H+240:big?H+118:H+28)}" role="img" aria-label="Table ronde : ordre des joueurs">${s}</svg></div>`;
 }
 function bindSeats(fn){app.querySelectorAll('.roundtable.pick [data-seat]').forEach(g=>g.addEventListener('click',()=>fn(g.dataset.seat)))}
 
@@ -1244,7 +1387,7 @@ function renderSetup(){
     <div><h2>L'équipage</h2>
       <p class="sub"><b>Inscrivez les joueurs dans l'ordre où ils sont assis, en tournant dans le sens des aiguilles d'une montre.</b> Puis touchez ⚑ (ou un siège sur la table) pour choisir qui commence la 1<sup>re</sup> manche. À chaque manche suivante, c'est le joueur suivant dans la liste qui commence, et celui d'avant distribue.${state.example?' Les noms ci-dessous sont des exemples.':''}</p></div>
     <div class="kbox"><div class="label" style="margin-bottom:6px">${known.length?'Joueurs connus · touchez pour ajouter, ou tapez un nouveau nom':'Ajouter un joueur'}</div>${kSearchHTML('🔎 Chercher ou ajouter un joueur…')}${kAddHTML()}<div class="chips">${known.map(k=>kChip(k,'data-known')).join('')}</div><p class="sub kempty" hidden>Personne ne correspond.</p></div>
-    <div class="row"><span class="label">Nom de la partie</span><input type="text" id="gname" value="${esc(state.name||'')}" placeholder="${esc(tableName())}" maxlength="40" autocomplete="off" style="flex:1"></div>
+    <div class="row"><span class="label">Nom de la partie</span><input type="text" id="gname" value="${esc(state.name||suggestName())}" placeholder="${esc(suggestName())}" maxlength="40" autocomplete="off" style="flex:1"></div>
     <div class="namesplit"><div class="namescol">${P.length?'<p class="sub flagleg"><span class="seatbtn on" aria-hidden="true">⚑</span><span>= le joueur qui <b>commence la 1<sup>re</sup> manche</b>. Touchez le drapeau d\'un autre joueur pour changer.</span></p>':''}<div class="names">
       ${P.map((p,i)=>`<div class="nameRow"><span class="num">${i+1}</span>
         <button class="emo" data-pick="${esc(p.id)}" aria-label="Changer l'emoji">${emoHTML(pe(p))}</button>
@@ -1262,6 +1405,7 @@ function renderSetup(){
     ${P.length<MIN_P||P.length>MAX_P?`<div class="check warn">Règlement du Domaine : de ${MIN_P} à ${MAX_P} pirates. Avec ${P.length}, la partie ne comptera pas pour le tournoi.</div>`:''}
     <button class="btn primary" id="start">Lever l'ancre</button>
     <p class="sub" id="err" hidden></p>
+    <p class="sub" style="margin:0">Partie perdue ? ${jrnLinkHTML()}</p>
   </section>
   ${tvHint()}
   ${rulesHTML(true)}`;
@@ -1281,7 +1425,7 @@ function renderSetup(){
     toast({html:`${emoHTML(pe(np))} ${esc(np.name)} ${k?'(profil existant)':'(nouveau joueur)'} ajouté`});const s=app.querySelector('.ksearch');if(s)s.focus({preventScroll:true})});
   app.querySelectorAll('[data-treas]').forEach(b=>b.onclick=()=>{const id=b.dataset.treas,was=state.treasurer;state.treasurer=was===id?null:id;treasLast();save();keepScroll(renderSetup);const t=pById(state.treasurer);if(t){fxShow('cu-treas','💰',{html:`${emoHTML(pe(t))} ${esc(t.name)} est le trésorier !`,txt:`${emoTxt(pe(t))} ${t.name} est le trésorier !`},'Il tient le téléphone · il passe en dernier de la liste');bell();animatePlayer(t.id,4500)}});
   document.getElementById('add').onclick=()=>{const np=pl('');addBeforeTreas(np);save();renderSetup();const l=document.getElementById('pn'+state.players.findIndex(p=>p.id===np.id));l&&l.focus()};
-  document.getElementById('start').onclick=()=>{
+  document.getElementById('start').onclick=()=>{if(!String(state.name||'').trim())state.name=suggestName();
     const err=document.getElementById('err');
     state.players.forEach(p=>p.name=p.name.trim());
     const names=state.players.map(p=>p.name);
@@ -1386,6 +1530,7 @@ function killAsk(t){
 }
 async function killTable(t){
   const d0=tables.find(x=>x.id===t),st0=t===TID?state:(d0&&normalize(clone(d0.data)));
+  if(st0&&st0.phase==='game'&&st0.rounds.length)jrnAdd('suppression',clone(st0),null,`Partie supprimée (${st0.rounds.length} manches)`,t);
   const nm=tableName(t===TID?state:st0,t);let binned=false;
   try{
     if(st0&&st0.rounds&&st0.rounds.length){const now=new Date().toISOString();
@@ -1440,8 +1585,8 @@ function renderGame(){
   app.innerHTML=mdAsk+(isDesk()
     ?(()=>{let side='',main=entry;const i=entry.indexOf('<!--X-->'),j=entry.indexOf('<!--/X-->');if(i>=0&&j>i){side=entry.slice(i+8,j).trim();main=entry.slice(0,i)+entry.slice(j+9);side=side?`<section class="panel entryside">${side}</section>`:''}
       const top=side?`<div class="deskgrid"><div class="col">${win}${add}${main}</div><div class="col">${side}</div></div>`:`${win}${add}${main}`;
-      return `${head}${ctrl}${top}<div class="desk4"><div class="col">${board}</div><div class="col">${hist}</div><div class="col">${logHTML(state.log)}</div><div class="col">${rules}</div></div>`})()
-    :`${head}${ctrl}${win}${add}${entry}${board}${hist}${logHTML(state.log)}${rules}`);
+      return `${head}${ctrl}${top}<div class="desk4"><div class="col">${board}</div><div class="col">${hist}</div><div class="col">${logHTML(state.log)}${jrnLinkHTML()}</div><div class="col">${rules}</div></div>`})()
+    :`${head}${ctrl}${win}${add}${entry}${board}${hist}${logHTML(state.log)}<p style="margin:0">${jrnLinkHTML()}</p>${rules}`);
   bindGame(); bindCommon();
   app.querySelectorAll('details[data-fold]').forEach(d=>d.addEventListener('toggle',()=>{ui.fold[d.dataset.fold]=d.open}));
 }
@@ -1472,7 +1617,7 @@ function entryHTML(){
   const skIssue=skProblem(d);
   const ready=active.length>=2&&!missB&&!missT&&rest===0&&!skIssue;
   const checking=!editing&&ready&&!!d.check, showPts=editing||checking;
-  const label=ready?(editing?'Enregistrer la correction':checking?`✅ Inscrire au livre de bord${d.last?' et terminer':''}`:`🔎 Voir les points de la manche ${r}`)
+  const label=ready?(editing?'Enregistrer la correction':`✅ Valider la manche${d.last?' et terminer':''}`)
     :skIssue?`⚠ ${skIssue}`
     :missB?`Annonces manquantes : ${missB}`
     :rest>0?`Encore ${rest} pli${rest>1?'s':''} à attribuer`
@@ -1619,40 +1764,46 @@ function bindGame(){
   on0('uncheck',()=>{state.draft.check=false;addLog(`reprend la saisie de la manche ${curRoundNo()}`);save();keepScroll(renderGame)});
   const c=document.getElementById('commit'); if(c) c.onclick=()=>{
     if(c.disabled) return;
-    if(state.editing==null&&!state.draft.check){state.draft.check=true;addLog(`affiche les points de la manche ${curRoundNo()} pour vérification`);save();keepScroll(renderGame);return}
+    if(Date.now()-(ui.lastCommit||0)<1500) return; ui.lastCommit=Date.now();
+    const jb=clone(state),wasEdit=state.editing!=null,jr=wasEdit?state.editing+1:state.rounds.length+1;
     const d=state.draft, entries={};
     state.players.forEach(p=>{if(playing(p.id)){const e=d.entries[p.id];entries[p.id]={bid:e.bid,tricks:e.tricks,pirates:e.pirates||0,mermaid:!!e.mermaid};if(hasSK(e))entries[p.id].sk=true}});
     const before=state.rounds.length;
     const resume=state.players.filter(p=>entries[p.id]).map(p=>`${p.name} ${entries[p.id].tricks}/${entries[p.id].bid}`).join(', ');
     if(state.editing!=null){addLog(`corrige la manche ${state.editing+1} (${resume})`);state.rounds[state.editing].entries=entries;state.editing=null}
-    else{addLog(`valide la manche ${before+1} (${resume})${d.last?' · dernier tour':''}`);state.rounds.push({entries,tv:trickValueNow(),starter:starterNow(),cards:cardsNow()}); if(d.last) state.ended=true}
+    else{addLog(`valide la manche ${before+1} (${resume})${d.last?' · dernier tour':''}`);state.rounds.push({entries,tv:trickValueNow(),starter:starterNow(),cards:cardsNow()}); if(d.last) state.ended=true; state.recap={r:before,at:Date.now()}}
     state.draft=null; ensureDraft(); ui.showBonus={};
     const fin=isFinished();
     if(fin) archive(true);
-    save(); if(state.rounds.length>before) celebrate(before,fin); renderGame(); window.scrollTo({top:0,behavior:'smooth'});
+    let jl=`Manche ${jr} validée${fin?' · partie terminée':''}`,jx=null;
+    if(wasEdit){const od=jb.rounds[jr-1],nd=state.rounds[jr-1],ch=jrnDiff(od&&od.entries,nd&&nd.entries,state.players);
+      const prev=jrnMerge(jrn.list,loadJSON(JRN_LOCAL)||[]).find(x=>x.tid===TID&&(x.kind==='manche'||x.kind==='correction')&&x.round===jr&&(x.gid||null)===(state.gameId||null));
+      jl=`Manche ${jr} corrigée${ch.length?` : ${ch.join(' ; ')}`:' (aucun chiffre changé)'}`;jx={round:jr,replaces:prev?prev.id:null,replacesAt:prev?prev.at:null,changes:ch}}
+    else jx={round:jr};
+    save(); jrnAdd(wasEdit?'correction':'manche',jb,clone(state),jl,null,jx); if(state.rounds.length>before) celebrate(before,fin); renderGame(); window.scrollTo({top:0,behavior:'smooth'});
   };
   const ce=document.getElementById('cancelEdit'); if(ce) ce.onclick=()=>{state.editing=null;state.draft=null;ensureDraft();ui.showBonus={};save();renderGame()};
-  const u=document.getElementById('undo'); if(u) u.onclick=()=>{addLog(`annule la manche ${state.rounds.length}`);const rd=state.rounds.pop();state.ended=false;state.draft={entries:Object.assign({},clone(rd.entries)),last:false,starter:rd.starter,absent:{}};state.players.forEach(p=>{if(!rd.entries[p.id])state.draft.absent[p.id]=true});ensureDraft();ui.showBonus={};save();renderGame()};
+  const u=document.getElementById('undo'); if(u) u.onclick=()=>{const jb=clone(state),jn=state.rounds.length;addLog(`annule la manche ${state.rounds.length}`);const rd=state.rounds.pop();state.ended=false;state.draft={entries:Object.assign({},clone(rd.entries)),last:false,starter:rd.starter,absent:{}};state.players.forEach(p=>{if(!rd.entries[p.id])state.draft.absent[p.id]=true});ensureDraft();ui.showBonus={};save();jrnAdd('annulation',jb,clone(state),`Manche ${jn} annulée`,null,{round:jn});renderGame()};
   const on=(id,f)=>{const el=document.getElementById(id);if(el)el.onclick=f};
   on('closeGame',()=>{ui.confirmClose=true;keepScroll(renderGame)});on('closeNo',()=>{ui.confirmClose=false;keepScroll(renderGame)});on('closeYes',()=>closeGame());
   on('reset',()=>{ui.confirmReset=true;ui.confirmEnd=false;keepScroll(renderGame)});
   on('resetNo',()=>{ui.confirmReset=false;keepScroll(renderGame)});
-  on('resetYes',()=>{ui.confirmReset=false;if(state.rounds.length&&!isFinished())archive(false);
+  on('resetYes',()=>{ui.confirmReset=false;if(state.rounds.length)jrnAdd('nouvelle',clone(state),null,`Nouvelle partie : l'ancienne (${state.rounds.length} manches) est gardée ici`);if(state.rounds.length&&!isFinished())archive(false);
     const keep=state.players.map(p=>({id:p.id,name:p.name,emoji:p.emoji}));
     state=Object.assign(freshSetup(),{players:keep,example:false,firstStarter:null,log:[],name:state.name||''}); addLog('lance une nouvelle partie'); save(); render(); window.scrollTo(0,0)});
   on('endNow',()=>{ui.confirmEnd=true;ui.confirmReset=false;keepScroll(renderGame)});
   on('endNo',()=>{ui.confirmEnd=false;keepScroll(renderGame)});
   on('forgotEnd',()=>{ui.forgotEnd=true;keepScroll(renderGame)});
   on('forgotNo',()=>{ui.forgotEnd=false;keepScroll(renderGame)});
-  on('forgotYes',()=>{ui.forgotEnd=false;state.ended=true;state.draft=null;addLog(`termine la partie après la manche ${state.rounds.length} (dernier tour annoncé à l'oral)`);archive(true);save();celebrate(state.rounds.length-1,true);renderGame();window.scrollTo({top:0,behavior:'smooth'})});
-  on('endYes',()=>{ui.confirmEnd=false;state.ended=true;state.draft=null;addLog(`termine la partie après la manche ${state.rounds.length}`);archive(true);save();celebrate(state.rounds.length-1,true);renderGame();window.scrollTo({top:0,behavior:'smooth'})});
+  on('forgotYes',()=>{ui.forgotEnd=false;const jb=clone(state);setTimeout(()=>jrnAdd('fin',jb,clone(state),`Partie terminée après la manche ${state.rounds.length}`),0);state.ended=true;state.draft=null;addLog(`termine la partie après la manche ${state.rounds.length} (dernier tour annoncé à l'oral)`);archive(true);save();celebrate(state.rounds.length-1,true);renderGame();window.scrollTo({top:0,behavior:'smooth'})});
+  on('endYes',()=>{ui.confirmEnd=false;const jb=clone(state);setTimeout(()=>jrnAdd('fin',jb,clone(state),`Partie terminée après la manche ${state.rounds.length}`),0);state.ended=true;state.draft=null;addLog(`termine la partie après la manche ${state.rounds.length}`);archive(true);save();celebrate(state.rounds.length-1,true);renderGame();window.scrollTo({top:0,behavior:'smooth'})});
   app.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{const id=b.dataset.star,p=pById(id);state.stars=state.stars||{};state.stars[id]=(state.stars[id]||0)+1;addLog(`💩 étoile pour ${p?p.name:'?'} (${state.stars[id]})`);save();keepScroll(renderGame);if(p)starFx(p,state.stars[id])});
   app.querySelectorAll('[data-unstar]').forEach(b=>b.onclick=()=>{const id=b.dataset.unstar,p=pById(id);state.stars=state.stars||{};state.stars[id]=Math.max(0,(state.stars[id]||0)-1);addLog(`retire une étoile à ${p?p.name:'?'} (${state.stars[id]})`);save();keepScroll(renderGame)});
   app.querySelectorAll('[data-penset]').forEach(b=>b.onclick=()=>{const [id,v]=b.dataset.penset.split(':');(ui.penDraft=ui.penDraft||{})[id]=+v;keepScroll(renderGame)});
   app.querySelectorAll('[data-penval]').forEach(i=>i.oninput=()=>{(ui.penDraft=ui.penDraft||{})[i.dataset.penval]=Math.max(0,Math.round(+i.value||0))});
-  on('penApply',()=>{const dr=ui.penDraft||{},pen={};state.players.forEach(p=>{const n=starsOf(state,p.id);if(n){const v=dr[p.id]!=null?dr[p.id]:n*STAR_PTS;if(v>0)pen[p.id]=v}});
+  on('penApply',()=>{const jbS=clone(state),dr=ui.penDraft||{},pen={};state.players.forEach(p=>{const n=starsOf(state,p.id);if(n){const v=dr[p.id]!=null?dr[p.id]:n*STAR_PTS;if(v>0)pen[p.id]=v}});
     state.penal=pen;state.penDone=true;ui.penDraft=null;addLog(`⚖️ sentence : ${Object.keys(pen).length?Object.entries(pen).map(([id,v])=>{const p=pById(id);return (p?p.name:'?')+' −'+v}).join(', '):'tout le monde gracié'}`);
-    archive(true);save();renderGame();penFx(state);setTimeout(()=>openExport(currentGameForExport()),3500)});
+    archive(true);save();jrnAdd('sentence',jbS,clone(state),`Sentence du tribunal : ${Object.keys(pen).length?Object.entries(pen).map(([id,v])=>{const p=pById(id);return (p?p.name:'?')+' −'+v}).join(', '):'tout le monde gracié'}`);renderGame();penFx(state);setTimeout(()=>openExport(currentGameForExport()),3500)});
   on('penRedo',()=>{ui.penDraft=Object.assign({},state.penal||{});state.players.forEach(p=>{if(starsOf(state,p.id)&&ui.penDraft[p.id]==null)ui.penDraft[p.id]=0});state.penal={};state.penDone=false;addLog('rouvre le tribunal');save();renderGame();window.scrollTo({top:0,behavior:'smooth'})});
   on('addP',()=>{ui.adding=true;ui.addAfter=prevBefore(starterNow());render();const a=document.getElementById('addPanel');a&&a.scrollIntoView({behavior:'smooth',block:'start'})});
   on('addCancel',()=>{ui.adding=false;ui.pick=null;render()});
@@ -1714,6 +1865,18 @@ function tvArrivals(){
   if(fresh.length) setTimeout(()=>{if(location.hash==='#tv'&&state.phase!=='game')render()},Math.max(...fresh.map(p=>tvArr.seen[p.id]-now))+1200);
   return named;
 }
+/* récap de manche sur la TV : 10 s après chaque validation, affichage table avec plis/annonce et points */
+const RECAP_MS=10000;let tvRecap={key:null,until:0,timer:null};
+function recapActive(){const rc=state.recap;if(!rc||state.phase!=='game'||rc.r!==state.rounds.length-1||!state.rounds[rc.r])return false;
+  const key=(state.gameId||TID)+':'+rc.r+':'+rc.at;
+  if(tvRecap.key!==key){tvRecap.key=key;tvRecap.until=Math.abs(Date.now()-rc.at)<60000?Date.now()+RECAP_MS:0;clearTimeout(tvRecap.timer);if(tvRecap.until)tvRecap.timer=setTimeout(()=>{if(isTV())renderTV()},RECAP_MS+50)}
+  return Date.now()<tvRecap.until}
+function recapHTML(){const k=state.recap.r,rd=state.rounds[k],n=rno(rd,k),act=state.players.filter(p=>rd.entries[p.id]);
+  const rc={};act.forEach(p=>{const e=rd.entries[p.id],sc=score(n,e,rd.tv);rc[p.id]={t:e.tricks,b:e.bid,sc,ok:e.tricks===e.bid,bz:e.tricks===e.bid&&hasSK(e)?' 💀':e.tricks===e.bid&&e.mermaid?' 🧜‍♀️':''}});
+  const left=Math.max(1,Math.ceil((tvRecap.until-Date.now())/1000));
+  return `<section class="panel c1 recapp"><div class="row"><h2 class="grow">Manche ${n} · résultats</h2></div><div class="recapbar"><i style="animation-duration:${left}s"></i></div>
+    <div class="tvsum">Plis gagnés / annoncés, et points de la manche (<span class="pos">+ en vert</span>, <span class="neg">− en rouge</span>).</div>
+    <div class="c1table">${tableSVG(act,rd.starter||null,{rot:ui.rot,big:true,live:true,still:true,treas:state.treasurer,recap:rc})}</div></section>`}
 function renderTV(){
   document.body.classList.add('tv'); document.body.classList.toggle('many',state.players.length>10);
   const back=(canWrite?`<a class="btn ghost" href="#" id="backEntry">Revenir à la saisie</a>`:'')+`<a class="btn ghost" href="#historique">Historique</a><a class="btn ghost" href="#joueurs">Joueurs</a>`;
@@ -1730,7 +1893,7 @@ function renderTV(){
     const N=state.players.length, fs=Math.max(11,Math.min(innerHeight*.021,(innerHeight-150)/(N+4)/2.3,innerWidth/80));
     if(fit)document.body.style.setProperty('--fs',fs+'px');else document.body.style.removeProperty('--fs');
     const dl=prevBefore(st);
-    const col1=fin?winnerHTML():(()=>{const act=state.players.filter(p=>playing(p.id)), bidSum=act.reduce((a,p)=>a+(d.entries[p.id].bid||0),0), c=cardsNow(), pile=DECK-c*act.length;
+    const col1=recapActive()?recapHTML():fin?winnerHTML():(()=>{const act=state.players.filter(p=>playing(p.id)), bidSum=act.reduce((a,p)=>a+(d.entries[p.id].bid||0),0), c=cardsNow(), pile=DECK-c*act.length;
       const chk=!!d.check&&state.editing==null&&act.reduce((a,p)=>a+(d.entries[p.id].tricks||0),0)===c&&!skProblem(d);
       return `<section class="panel c1"><div class="row"><h2 class="grow">Manche ${r} · ${c} carte${c>1?'s':''}</h2>${d.last?'<span class="startpill">🏁 Dernière</span>':''}${chk?'':`<span class="seg sheettg"><button class="${ui.c1tab?'':'on'}" data-c1="list">📋 Liste</button><button class="${ui.c1tab?'on':''}" data-c1="table">🪑 Table</button></span>`}</div>
       <div class="tvsum">Plis demandés : <b>${bidSum}</b> pour ${c}${!bidsSettled(bidSum,act.reduce((a,p)=>a+(d.entries[p.id].tricks||0),0))?'':bidSum===c?' · pile poil !':bidSum<c?` · ça va chuter <span class="lol">😂</span>`:` · ${bidSum-c} de plus, ça va se battre`}${chk?'<br><span class="tvcheck">🔎 Vérifiez vos points avant inscription</span>':''}<br>🂠 Pioche : <b>${pile}</b> carte${pile>1?'s':''} non distribuée${pile>1?'s':''} (sur ${DECK})</div>
@@ -1749,7 +1912,7 @@ function renderTV(){
       <section class="panel c2"><div class="row"><h2 class="grow">Livre de bord & classement</h2>${sheetToggle()}</div>${ui.sheet?sheetHTML()+tourLegend()+(done?chartSVG(state):''):`<div class="sgwrap">${grid}</div>${tourLegend()}${done?chartSVG(state):''}`}</section></div>`;
       bindTV(); return;
     }
-    app.innerHTML=`${header(`${N} joueurs · pli à ${tv} pts · 1<sup>re</sup> édition`,`<a class="btn ghost small" href="#" id="backEntry" title="Revenir aux onglets">☰ Menu</a><div class="roundbadge">${fin?'Partie finie':`Manche <b>${r}</b>/10`}</div>`)}
+    app.innerHTML=`${header(`${N} joueurs · pli à ${tv} pts · 1<sup>re</sup> édition`,`<div class="roundbadge">${fin?'Partie finie':`Manche <b>${r}</b>/10`}</div>`)}
       <div class="fitgrid">${col1}
       <section class="panel c2 ${ui.sheet?'sheetmode':''}"><div class="row"><h2 class="grow">Livre de bord & classement</h2>${sheetToggle()}</div>${(ui.sheet?sheetHTML()+tourLegend():grid)+(done?chartSVG(state):'')}</section></div>`;
     bindTV(); return;
@@ -1772,8 +1935,12 @@ function sheetHTML(){
 function sheetToggle(){return `<span class="seg sheettg"><button class="${ui.sheet?'':'on'}" data-sheet="0" title="Tableau classement">📊 Classement</button><button class="${ui.sheet?'on':''}" data-sheet="1" title="Comme la feuille papier">📜 Feuille</button></span>`}
 function on0(id,f){const el=document.getElementById(id);if(el)el.onclick=f}
 /* TV : la grille du classement doit tenir dans son panneau (sinon le Total est coupé à droite) */
-function fitSgrid(){const t=document.querySelector('body.fit .fitgrid .c2 .sgrid');if(!t)return;const box=t.parentElement,cs=getComputedStyle(box),avail=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  let f=.86;t.style.setProperty('font-size',f+'em','important');for(let i=0;i<14&&t.offsetWidth>avail+1;i++){f*=.94;t.style.setProperty('font-size',f+'em','important')}}
+function fitSgrid(){const t=document.querySelector('body.fit .fitgrid .c2 .sgrid');if(!t)return;const box=t.parentElement,g=box.closest('.fitgrid');if(g)g.classList.remove('wide');
+  const room=()=>{const cs=getComputedStyle(box);return box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)};let avail=room();
+  let f=.86;t.style.setProperty('font-size',f+'em','important');
+  /* si le Total ne tient pas : la table (à gauche) rétrécit, 45/55 au lieu de 50/50 */
+  if(g&&t.offsetWidth>avail+1){g.classList.add('wide');avail=room()}
+  for(let i=0;i<14&&t.offsetWidth>avail+1;i++){f*=.94;t.style.setProperty('font-size',f+'em','important')}}
 function bindTV(){fitSgrid();{const sel=document.getElementById('tvTable');if(sel)sel.onchange=()=>{if(sel.value!==TID)selectTable(sel.value,true)}}app.querySelectorAll('[data-rot]').forEach(x=>x.onclick=()=>{ui.rot=ui.rot+(+x.dataset.rot);try{localStorage.setItem('skullking-v1-rot',ui.rot)}catch(e){}renderTV()});app.querySelectorAll('[data-c1]').forEach(x=>x.onclick=()=>{ui.c1tab=x.dataset.c1==='table';try{localStorage.setItem('skullking-v1-c1',ui.c1tab?'table':'list')}catch(e){}renderTV()});app.querySelectorAll('[data-sheet]').forEach(x=>x.onclick=()=>{ui.sheet=x.dataset.sheet==='1';try{localStorage.setItem('skullking-v1-sheet',ui.sheet?'1':'0')}catch(e){}renderTV()});const b=document.getElementById('backEntry');if(b)b.onclick=ev=>{ev.preventDefault();location.hash='';render()};bindCommon()}
 
 /* ===================== Historique ===================== */
@@ -2254,9 +2421,9 @@ function renderParties(){
   const hereLibre=list.some(t=>t.id===TID&&isLibre(t));
   for(let i=list.length-1;i>=0;i--)if(isLibre(list[i]))list.splice(i,1);
   html+=whoPanelHTML();
-  html+=`<section class="panel"><h2>Nouvelle partie en parallèle</h2><p class="sub">Chaque partie a sa propre table, sa plume, son journal et son écran TV. Chaque appareil choisit la partie qu'il suit.</p>
-    <div class="row"><input type="text" id="newTable" placeholder="Nom (ex. Table du Caboulot)" maxlength="40" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary small" id="newTableGo">Créer et ouvrir</button></div><p class="sub" id="ntErr" hidden></p></section>
-  <section class="panel"><h2>Parties ouvertes (${list.length})</h2>${list.length?'':`<p class="sub">Aucune partie en cours.${hereLibre?' La Table 1 est libre.':''}</p>${hereLibre&&canWrite?'<div class="row"><a class="btn primary small" href="#">✏️ Préparer une partie sur la Table 1</a></div>':''}`}<div style="display:flex;flex-direction:column;gap:10px">${list.map(t=>{
+  html+=canWrite?`<section class="panel"><h2>🏴‍☠️ Lancer une partie</h2><p class="sub">Une nouvelle table s'ouvre avec son nom (modifiable), sa plume et son écran TV. Plusieurs parties peuvent tourner en même temps.</p>
+    <div class="row"><input type="text" id="newTable" value="${esc(suggestName(false))}" placeholder="Nom de la partie" maxlength="40" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary" id="newTableGo">Lancer la partie</button></div><p class="sub" id="ntErr" hidden></p></section>`:'';
+  html+=`<section class="panel"><h2>Parties ouvertes (${list.length})</h2>${list.length?'':'<p class="sub">Aucune partie en cours.</p>'}<div style="display:flex;flex-direction:column;gap:10px">${list.map(t=>{
     const st=normalize(t.data)||{players:[],rounds:[]}; const fin=st.phase==='game'&&(st.ended||st.rounds.length>=ROUNDS);
     const libre=st.phase!=='game'&&(st.example||!st.players.length);const status=libre?'Table libre, aucune partie':st.phase!=='game'?'En préparation':fin?'Terminée':`Manche ${st.rounds.length+1}/10`; const ph=penOf(t.id); const here=t.id===TID;
     return `<div class="pcard ${here?'ok':''}"><div class="phead"><span class="pname" style="font-size:1.1em">🏴‍☠️ ${esc(tableName(st,t.id))}</span>${here?'<span class="startpill">sur cet appareil</span>':''}</div>
@@ -2266,7 +2433,9 @@ function renderParties(){
       <div class="row"><button class="btn primary small" data-open="${esc(t.id)}">${here?'Reprendre cette partie':'Suivre cette partie'}</button>
         ${!here&&canWrite&&(amOwner||!ph)?(ui.confirmDel===t.id?`<button class="btn danger small" data-delyes="${esc(t.id)}">Oui, fermer la table</button><button class="btn ghost small" data-delno="1">Annuler</button>`:`<button class="btn ghost small" data-del="${esc(t.id)}">Fermer la table</button>`):''}${canWrite&&(amOwner||!ph||(here&&iHold()))&&!fin&&!libre?`<button class="btn danger small" data-kill="${esc(t.id)}">🗑️ Supprimer la partie</button>`:''}</div>
       ${ui.confirmDel===t.id?`<p class="sub">${st.rounds.length&&!fin?'La partie en cours sera archivée comme interrompue.':'Les parties terminées restent dans l\'historique.'}</p>`:''}</div>`}).join('')}</div></section>`;
+  html+=jrnHTML();
   app.innerHTML=html;
+  {const jd=document.getElementById('jrnDet');if(jd){jd.ontoggle=()=>{jrn.open=jd.open;if(jd.open)jrnOpenDay(jrn.day||jrnDay(Date.now()));else jrnStop()};if(jrn.open){if(jrn.unsub)paintJrn();else jrnOpenDay(jrn.day||jrnDay(Date.now()))}}}
   app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>selectTable(b.dataset.open));
   {const wo=document.getElementById('whoOpen');if(wo)wo.onclick=()=>{who.mode='search';who.q='';openWho()};app.querySelectorAll('[data-mypalm]').forEach(a=>a.onclick=()=>{ui.palm=myPid()});}
   {const mi=document.getElementById('myName'),mg=document.getElementById('myNameGo');if(mi&&mg){mi.oninput=()=>{ui.myNameDraft=mi.value};const go=async()=>{const v=mi.value.trim().slice(0,24);if(!v){mi.focus();return}try{await userApi.setName(v);myName=v;ui.myNameDraft=null;if(penOn()&&pen&&(pen.uid===myId||(pen.req&&pen.req.uid===myId))){try{await penRef.update({nameAt:Date.now()})}catch(e){}}toast(`✍️ Vous êtes maintenant « ${v} »`)}catch(e){toast('Impossible d\'enregistrer le prénom.')}};mg.onclick=go;mi.onkeydown=e=>{if(e.key==='Enter')go()}}}
@@ -2281,10 +2450,13 @@ function renderParties(){
   const go=document.getElementById('newTableGo'); go.onclick=async()=>{
     const n=document.getElementById('newTable').value.trim(), err=document.getElementById('ntErr');
     if(!n){err.hidden=false;err.textContent='Donnez un nom à la partie.';return}
-    const t='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    /* la Table 1 (« current ») est réutilisée si elle est libre, sinon nouvelle table */
+    const cur=tables.find(x=>x.id==='current'),cst=cur?normalize(clone(cur.data)):(TID==='current'?state:null),curFree=!cst||(cst.phase!=='game'&&(cst.example||!cst.players.length));
+    const t=curFree?'current':'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
     const st=Object.assign(freshSetup(),{name:n,example:false,players:[]});
+    if(t==='current'){const pd=tables.find(x=>x.id==='pen');if(pd&&pd.data&&pd.data.uid&&pd.data.uid!==myId){try{await DB.doc(penPath('current')).set({uid:null,at:Date.now(),beat:0,req:null})}catch(e){}}}
     try{await DB.doc(gamePath(t)).set(clone(st))}catch(e){err.hidden=false;err.textContent='Création impossible : vérifiez la connexion.';return}
-    saveJSON(SKEY(t),st); tables.push({id:t,data:st}); autoPenFor=t; selectTable(t); toast(`🏴‍☠️ ${n} créée`);
+    saveJSON(SKEY(t),st); tables=tables.filter(x=>x.id!==t); tables.push({id:t,data:st}); autoPenFor=t; await selectTable(t); location.hash=''; toast(`🏴‍☠️ ${n} : inscrivez l'équipage`);
   };
   bindCommon();
 }
@@ -2313,6 +2485,12 @@ function openPage(k,pages){
     ov.querySelector('#pgClose').onclick=()=>ov.remove();ov.querySelector('#pgPrev').onclick=()=>{if(k>0){k--;draw()}};ov.querySelector('#pgNext').onclick=()=>{if(k<pages.length-1){k++;draw()}}};
   ov.addEventListener('click',e=>{if(e.target===ov)ov.remove()});draw();document.body.appendChild(ov);
 }
+/* aucune partie sur la table suivie par cet appareil : ni saisie ni TV, on renvoie vers l'onglet Parties (seul endroit où l'on crée une partie) */
+function noGameHere(){return !!DB&&gameSeen&&state.phase!=='game'&&!state.players.length&&!String(state.name||'').trim()&&!penHolder()}
+function renderNoGame(){document.body.classList.remove('fit','many');document.body.classList.toggle('tv',location.hash==='#tv');
+  app.innerHTML=`${header(location.hash==='#tv'?'Écran TV':'Saisie','')}<section class="panel nogame"><h2>🏴‍☠️ Aucune partie en cours</h2>
+    <p class="sub">${location.hash==='#tv'?'L\'écran TV s\'affichera dès qu\'une partie sera lancée sur cette table.':'Pour saisir des scores, lancez d\'abord une partie.'} Les parties se créent dans l'onglet <b>Parties</b>, où se trouve aussi la liste des parties ouvertes.</p>
+    <div class="row"><a class="btn primary" href="#parties">🗂️ Aller à l'onglet Parties</a></div></section>`;bindCommon()}
 function render(){
   lastDesk=isDesk(); document.body.classList.toggle('desk',isDesk()&&location.hash!=='#tv');
   if(state.phase==='game') ensureDraft();
@@ -2322,6 +2500,8 @@ function render(){
   if(/^#profil/.test(location.hash)) return renderProfile();
   if(location.hash==='#regles') return renderRules();
   if(location.hash==='#parties') return renderParties();
+  jrnStop();
+  if(noGameHere()) return renderNoGame();
   if(isTV()) return renderTV();
   if(state.phase==='game') renderGame(); else renderSetup();
   setTimeout(paintRescue,0);
@@ -2339,6 +2519,7 @@ if(!location.hash&&!window.__noLanding){let tvm=false;try{tvm=localStorage.getIt
 window.addEventListener('hashchange',()=>{try{localStorage.setItem(KEY+'-tvmode',location.hash==='#tv'?'1':'0')}catch(e){}tvNewHide();render();window.scrollTo(0,0)});
 render();
 connect();
+setTimeout(()=>{if(!DB)maybeNews()},3000);
 })();
 </script>
 
