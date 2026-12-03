@@ -1008,7 +1008,8 @@ function paintRescue(){let el=document.getElementById('rescue');const r=loadJSON
     clearTimeout(timer);dirty=true;await flush();saveJSON(SKEY(),state);toast(`♻️ Partie restaurée : ${n} manches`);el.remove();render()});
 }
 /* nom proposé d'office : « Table N », le plus petit numéro libre parmi les parties ouvertes (modifiable) */
-function suggestName(){const used=new Set(tables.filter(t=>t.id!==TID&&t.data&&Array.isArray(t.data.players)).map(t=>String(t.data.name||(t.id==='current'?'Table 1':'')).trim().toLowerCase()));let k=1;while(used.has('table '+k))k++;return 'Table '+k}
+function suggestName(skip){const used=new Set();tables.forEach(t=>{if(!t.data||!Array.isArray(t.data.players)||(skip!==false&&t.id===TID))return;const st=normalize(clone(t.data));if(!st||(st.phase!=='game'&&!st.players.length))return;const m=/^table\s*(\d+)/i.exec(String(st.name||(t.id==='current'?'Table 1':'')).trim());if(m)used.add(+m[1])});
+  let k=1;while(used.has(k))k++;let d='';try{d=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}catch(e){}return `Table ${k}${d?' · '+d:''}`}
 function tableName(st,t){st=st||state;t=t||TID;return st.name||(t==='current'?'Table 1':'Nouvelle table')}
 async function selectTable(t,keep){keep=keep||location.hash==='#tv';tvNewHide();
   if(dirty&&ref){clearTimeout(timer);await flush()}
@@ -2422,9 +2423,9 @@ function renderParties(){
   const hereLibre=list.some(t=>t.id===TID&&isLibre(t));
   for(let i=list.length-1;i>=0;i--)if(isLibre(list[i]))list.splice(i,1);
   html+=whoPanelHTML();
-  html+=`<section class="panel"><h2>Nouvelle partie en parallèle</h2><p class="sub">Chaque partie a sa propre table, sa plume, son journal et son écran TV. Chaque appareil choisit la partie qu'il suit.</p>
-    <div class="row"><input type="text" id="newTable" value="${esc(ui.ntName!=null?ui.ntName:(()=>{const u=new Set(tables.filter(t=>t.data&&Array.isArray(t.data.players)).map(t=>String(t.data.name||(t.id==='current'?'Table 1':'')).trim().toLowerCase()));let k=1;while(u.has('table '+k))k++;return 'Table '+k})())}" placeholder="Nom (ex. Table du Caboulot)" maxlength="40" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary small" id="newTableGo">Créer et ouvrir</button></div><p class="sub" id="ntErr" hidden></p></section>
-  <section class="panel"><h2>Parties ouvertes (${list.length})</h2>${list.length?'':`<p class="sub">Aucune partie en cours.${hereLibre?' La Table 1 est libre.':''}</p>${hereLibre&&canWrite?'<div class="row"><a class="btn primary small" href="#">✏️ Préparer une partie sur la Table 1</a></div>':''}`}<div style="display:flex;flex-direction:column;gap:10px">${list.map(t=>{
+  html+=canWrite?`<section class="panel"><h2>🏴‍☠️ Lancer une partie</h2><p class="sub">Une nouvelle table s'ouvre avec son nom (modifiable), sa plume et son écran TV. Plusieurs parties peuvent tourner en même temps.</p>
+    <div class="row"><input type="text" id="newTable" value="${esc(suggestName(false))}" placeholder="Nom de la partie" maxlength="40" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary" id="newTableGo">Lancer la partie</button></div><p class="sub" id="ntErr" hidden></p></section>`:'';
+  html+=`<section class="panel"><h2>Parties ouvertes (${list.length})</h2>${list.length?'':'<p class="sub">Aucune partie en cours.</p>'}<div style="display:flex;flex-direction:column;gap:10px">${list.map(t=>{
     const st=normalize(t.data)||{players:[],rounds:[]}; const fin=st.phase==='game'&&(st.ended||st.rounds.length>=ROUNDS);
     const libre=st.phase!=='game'&&(st.example||!st.players.length);const status=libre?'Table libre, aucune partie':st.phase!=='game'?'En préparation':fin?'Terminée':`Manche ${st.rounds.length+1}/10`; const ph=penOf(t.id); const here=t.id===TID;
     return `<div class="pcard ${here?'ok':''}"><div class="phead"><span class="pname" style="font-size:1.1em">🏴‍☠️ ${esc(tableName(st,t.id))}</span>${here?'<span class="startpill">sur cet appareil</span>':''}</div>
@@ -2451,10 +2452,13 @@ function renderParties(){
   const go=document.getElementById('newTableGo'); go.onclick=async()=>{
     const n=document.getElementById('newTable').value.trim(), err=document.getElementById('ntErr');
     if(!n){err.hidden=false;err.textContent='Donnez un nom à la partie.';return}
-    const t='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    /* la Table 1 (« current ») est réutilisée si elle est libre, sinon nouvelle table */
+    const cur=tables.find(x=>x.id==='current'),cst=cur?normalize(clone(cur.data)):(TID==='current'?state:null),curFree=!cst||(cst.phase!=='game'&&(cst.example||!cst.players.length));
+    const t=curFree?'current':'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
     const st=Object.assign(freshSetup(),{name:n,example:false,players:[]});
+    if(t==='current'){const pd=tables.find(x=>x.id==='pen');if(pd&&pd.data&&pd.data.uid&&pd.data.uid!==myId){try{await DB.doc(penPath('current')).set({uid:null,at:Date.now(),beat:0,req:null})}catch(e){}}}
     try{await DB.doc(gamePath(t)).set(clone(st))}catch(e){err.hidden=false;err.textContent='Création impossible : vérifiez la connexion.';return}
-    saveJSON(SKEY(t),st); tables.push({id:t,data:st}); autoPenFor=t; selectTable(t); toast(`🏴‍☠️ ${n} créée`);
+    saveJSON(SKEY(t),st); tables=tables.filter(x=>x.id!==t); tables.push({id:t,data:st}); autoPenFor=t; await selectTable(t); location.hash=''; toast(`🏴‍☠️ ${n} : inscrivez l'équipage`);
   };
   bindCommon();
 }
