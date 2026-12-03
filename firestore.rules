@@ -10,6 +10,12 @@ service cloud.firestore {
     match /games/{id}    { allow read, write: if signedIn(); }
     match /history/{id}  { allow read, write: if signedIn(); }
     match /profiles/{id} { allow read, write: if signedIn(); }
+    // Sauvegardes des manches (une collection par jour : manches_AAAAMMJJ). On peut en ajouter, jamais en modifier ;
+    // seul le capitaine peut en effacer.
+    match /{coll}/{id} {
+      allow read, create: if signedIn() && coll.matches('manches_[0-9]{8}');
+      allow delete: if captain() && coll.matches('manches_[0-9]{8}');
+    }
     match /users/{uid} {
       allow read: if signedIn();
       allow write: if me(uid) && request.resource.data.name is string && request.resource.data.name.size() <= 40;
