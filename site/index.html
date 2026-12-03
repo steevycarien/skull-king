@@ -2487,6 +2487,12 @@ function openPage(k,pages){
     ov.querySelector('#pgClose').onclick=()=>ov.remove();ov.querySelector('#pgPrev').onclick=()=>{if(k>0){k--;draw()}};ov.querySelector('#pgNext').onclick=()=>{if(k<pages.length-1){k++;draw()}}};
   ov.addEventListener('click',e=>{if(e.target===ov)ov.remove()});draw();document.body.appendChild(ov);
 }
+/* aucune partie sur la table suivie par cet appareil : ni saisie ni TV, on renvoie vers l'onglet Parties (seul endroit où l'on crée une partie) */
+function noGameHere(){return !!DB&&gameSeen&&state.phase!=='game'&&!state.players.length&&!String(state.name||'').trim()&&!penHolder()}
+function renderNoGame(){document.body.classList.remove('fit','many');document.body.classList.toggle('tv',location.hash==='#tv');
+  app.innerHTML=`${header(location.hash==='#tv'?'Écran TV':'Saisie','')}<section class="panel nogame"><h2>🏴‍☠️ Aucune partie en cours</h2>
+    <p class="sub">${location.hash==='#tv'?'L\'écran TV s\'affichera dès qu\'une partie sera lancée sur cette table.':'Pour saisir des scores, lancez d\'abord une partie.'} Les parties se créent dans l'onglet <b>Parties</b>, où se trouve aussi la liste des parties ouvertes.</p>
+    <div class="row"><a class="btn primary" href="#parties">🗂️ Aller à l'onglet Parties</a></div></section>`;bindCommon()}
 function render(){
   lastDesk=isDesk(); document.body.classList.toggle('desk',isDesk()&&location.hash!=='#tv');
   if(state.phase==='game') ensureDraft();
@@ -2497,6 +2503,7 @@ function render(){
   if(location.hash==='#regles') return renderRules();
   if(location.hash==='#parties') return renderParties();
   jrnStop();
+  if(noGameHere()) return renderNoGame();
   if(isTV()) return renderTV();
   if(state.phase==='game') renderGame(); else renderSetup();
   setTimeout(paintRescue,0);
