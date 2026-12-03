@@ -576,6 +576,7 @@ body{background-image:radial-gradient(1200px 500px at 50% -200px,#1f3b4a 0%,tran
 .jrnlist .jt{font-weight:600}.jrnlist .row{gap:6px}
 .jrnlist li.k-correction{border-color:var(--brass)}.jbadge{font-size:.72rem;font-weight:800;letter-spacing:.05em;background:var(--brass);color:var(--brass-ink);border-radius:999px;padding:1px 7px;vertical-align:middle}
 .jrnlist li.replaced{opacity:.75}.jrnlist li.replaced .jt{text-decoration:line-through;text-decoration-color:var(--bad)}.jrep{color:var(--warn)}
+.newsbox{max-width:480px}.newslist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.newslist li{display:flex;gap:10px;align-items:flex-start}.newsi{font-size:1.5rem;line-height:1}
 .jrnlink{display:inline-block;margin-top:4px;font-size:.9rem;color:var(--brass)}
 .pendev{white-space:nowrap}
 .penicon.mine::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--good)}
@@ -861,7 +862,7 @@ async function connect(){
   db.collection('games').onSnapshot(q=>{const was=tablesRemote?new Set(tables.map(x=>x.id)):null; tables=q.docs.map(d=>({id:d.id,data:clone(d.data())})); tablesRemote=true; if(location.hash==='#parties') softRender(); if(location.hash==='#tv'){tvTablesChanged(was)}},()=>{});
   histCol.onSnapshot(q=>{history=q.docs.map(d=>clone(d.data())); histRemote=true; purgeOld(); if(['#historique','#joueurs','#tournoi'].includes(location.hash)||/^#profil/.test(location.hash)) softRender()},()=>{});
   profCol.onSnapshot(q=>{profiles=q.docs.map(d=>clone(d.data())); profRemote=true; ensureXlProfiles(q); migrateEmo(q); maybeWho(); if(location.hash==='#joueurs'||location.hash==='#tournoi'||/^#profil/.test(location.hash)||state.phase==='setup'||ui.adding) softRender()},()=>{});
-  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;capSync();devSync();maybeWho();if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
+  devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;capSync();devSync();maybeWho();setTimeout(maybeNews,1200);if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
   tickCol=db.collection('tickets');tickCol.onSnapshot(q=>{tickets=q.docs.map(d=>clone(d.data()));const b=document.querySelectorAll('.tkbadge');if(location.hash==='#joueurs'||b.length||amOwner)softRender()},()=>{});
   attachTable();
 }
@@ -886,6 +887,27 @@ function attachTable(){
   },()=>{sync='warn';paintSync()});
 }
 function clone(x){return JSON.parse(JSON.stringify(x))}
+/* Nouveautés : fenêtre à l'ouverture, une fois par appareil et par profil de joueur, pour chaque version.
+   Pour une nouvelle version : changer APP_VERSION, APP_DATE et le texte de APP_NEWS. */
+const APP_VERSION='3.0',APP_DATE='3 décembre 2026';
+const APP_NEWS=[
+  ['✒️','La plume est liée à l\'appareil','Si vous ouvrez la partie sur un autre appareil, l\'appli vous propose d\'y déplacer votre plume. Rien de ce qui a été saisi n\'est effacé : la partie est relue sur le carnet partagé avant le déplacement.'],
+  ['🛡️','Plus de partie écrasée','Un appareil en retard, endormi ou sans connexion ne peut plus remplacer la partie par sa vieille copie.'],
+  ['🛟','Sauvegarde de chaque manche','Avant et après chaque manche validée, corrigée ou annulée. Les corrections sont marquées ✏️ et l\'ancienne version reste visible. Onglet Parties → « Sauvegardes des manches » pour télécharger ou remettre une version.']];
+let newsShown=false;
+function newsKey(){return `skullking-v1-news-${APP_VERSION}-${myPid()||'sans-profil'}`}
+function maybeNews(){try{if(newsShown||window.__noNews||location.hash==='#tv')return;
+  if(DB&&!devLoaded)return;
+  if(localStorage.getItem(newsKey()))return;
+  if(document.querySelector('.overlay')){setTimeout(maybeNews,4000);return}
+  newsShown=true;const ov=document.createElement('div');ov.className='overlay newsov';
+  ov.innerHTML=`<div class="box newsbox" role="dialog" aria-labelledby="newsT"><h2 id="newsT">🏴‍☠️ Nouveautés · version ${esc(APP_VERSION)}</h2><p class="sub" style="margin:0">Mise à jour du ${esc(APP_DATE)}</p>
+    <ul class="newslist">${APP_NEWS.map(([i,t,d])=>`<li><span class="newsi">${i}</span><span><b>${esc(t)}</b><br><span class="sub">${esc(d)}</span></span></li>`).join('')}</ul>
+    <button class="btn primary" id="newsOk">Compris, à l'abordage !</button></div>`;
+  document.body.appendChild(ov);
+  const close=()=>{try{localStorage.setItem(newsKey(),String(Date.now()))}catch(e){}ov.remove()};
+  ov.querySelector('#newsOk').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
+}catch(e){}}
 /* v142 : journal des manches. À chaque manche validée, corrigée ou annulée (et à chaque restauration / copie écartée),
    une copie horodatée de la partie AVANT et APRÈS est gardée : sur le carnet partagé (collection manches_AAAAMMJJ,
    une par jour, pour toutes les tables) et sur l'appareil (12 dernières). On peut la télécharger ou la remettre en place. */
@@ -2460,6 +2482,7 @@ if(!location.hash&&!window.__noLanding){let tvm=false;try{tvm=localStorage.getIt
 window.addEventListener('hashchange',()=>{try{localStorage.setItem(KEY+'-tvmode',location.hash==='#tv'?'1':'0')}catch(e){}tvNewHide();render();window.scrollTo(0,0)});
 render();
 connect();
+setTimeout(()=>{if(!DB)maybeNews()},3000);
 })();
 </script>
 
