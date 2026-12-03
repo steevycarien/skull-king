@@ -163,6 +163,23 @@ tr.tot td{font-weight:700;color:var(--brass)}
 .rules ul{margin:6px 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:3px}
 .rules b{color:var(--ink)}
 details summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.mannew{align-self:stretch;text-align:center;text-decoration:none;border-style:dashed}
+.mantag{font-size:.72rem;font-weight:700;color:var(--brass);border:1px solid rgba(217,164,65,.55);border-radius:999px;padding:1px 7px;white-space:nowrap}
+.man .manstep{display:flex;flex-direction:column;gap:8px}
+.man input[type=date]{font:inherit;color:var(--ink);background:var(--sea);border:1px solid var(--line);border-radius:10px;padding:9px 12px;color-scheme:dark}
+.man .mancount{color:var(--brass);margin-left:4px}
+.man .manchosen .chip{display:inline-flex;align-items:center;gap:4px}.man .manx{opacity:.7;font-size:.8em;margin-left:2px}
+.man .manpool{max-height:220px;overflow-y:auto;padding:2px}
+.manrows{display:flex;flex-direction:column;gap:5px}
+.manrow{display:grid;grid-template-columns:minmax(0,1fr) auto 2.2rem;gap:6px;align-items:center;background:var(--deck2);border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px;min-height:44px}
+.manrow.on{border-color:rgba(217,164,65,.6)}
+.manname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;min-width:0}
+.manpl{display:flex;gap:3px}
+.manpl button{min-width:38px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--sea);font-size:1.05rem;padding:0 4px;opacity:.55;touch-action:manipulation}
+.manpl button:last-child{font-size:.78rem;font-weight:700}
+.manpl button.on{opacity:1;border-color:var(--brass);background:rgba(217,164,65,.25)}
+.manpts{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:360px){.manpl button{min-width:32px}.manrow{padding-left:6px}}
 #rescue{position:fixed;left:0;right:0;bottom:0;z-index:9999;padding:10px 16px;display:flex;justify-content:center}#rescue .rescuebox{max-width:720px;width:100%;background:#2b2410;color:#fff;border:2px solid #f2c94c;border-radius:12px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}#rescue p{margin:6px 0 10px}#rescue .row{display:flex;flex-wrap:wrap;gap:8px}
 .penbar.lost{border-color:var(--warn);background:rgba(242,201,76,.1);margin-bottom:8px}
 .errnote{border-color:rgba(220,80,60,.55)}.errnote figure{margin:10px 0}.errnote img{width:100%;border-radius:10px;display:block}.errnote figcaption{font-size:.85rem;color:var(--muted);margin-top:4px}
@@ -891,8 +908,10 @@ function attachTable(){
 function clone(x){return JSON.parse(JSON.stringify(x))}
 /* Nouveautés : fenêtre à l'ouverture, une fois par appareil et par profil de joueur, pour chaque version.
    Pour une nouvelle version : changer APP_VERSION, APP_DATE et le texte de APP_NEWS. */
-const APP_VERSION='3.0',APP_DATE='3 décembre 2026';
+const APP_VERSION='3.1',APP_DATE='3 décembre 2026';
 const APP_NEWS=[
+  ['✍️','Parties jouées hors appli','Onglet Tournoi → « Ajouter une partie jouée hors appli » : on note la date, qui a joué, le 1er, le 2e, le 3e et le dernier. La partie compte au tournoi (+5, +3, +1, −1) et dans le nombre de parties de chacun, sans manches ni scores.'],
+  ['✅','« Valider la manche » en un seul appui','Un seul appui suffit pour valider la manche, et la TV montre le résultat de la manche sur la table pendant 10 s (plis gagnés sur l\'annonce, points gagnés en vert, perdus en rouge).'],
   ['✒️','La plume est liée à l\'appareil','Si vous ouvrez la partie sur un autre appareil, l\'appli vous propose d\'y déplacer votre plume. Rien de ce qui a été saisi n\'est effacé : la partie est relue sur le carnet partagé avant le déplacement.'],
   ['🛡️','Plus de partie écrasée','Un appareil en retard, endormi ou sans connexion ne peut plus remplacer la partie par sa vieille copie.'],
   ['🛟','Sauvegarde de chaque manche','Avant et après chaque manche validée, corrigée ou annulée. Les corrections sont marquées ✏️ et l\'ancienne version reste visible. Onglet Parties → « Sauvegardes des manches » pour télécharger ou remettre une version.']];
@@ -1062,7 +1081,7 @@ async function archive(finished){
 function histNorm(g){
   const players=normPlayers(g.players);
   const rounds=(g.rounds||[]).map(r=>Array.isArray(r)?{entries:convArr(r,players),tv:g.trickValue||20,starter:null}:r);
-  const gg={players,rounds,penal:g.penal};
+  const gg={players,rounds,penal:g.penal,manual:g.manual,place:g.place};
   return Object.assign({},g,{players,rounds,totals:totalsOf(gg)});
 }
 
@@ -1079,7 +1098,8 @@ function score(round,e,tv){
   if(e.tricks===e.bid) return (tv||20)*e.bid+30*(e.pirates||0)+(e.mermaid?50:0);
   return -10*Math.abs(e.bid-e.tricks);
 }
-function totalsOf(g){const t={};g.players.forEach(p=>t[p.id]=0);g.rounds.forEach((rd,r)=>{for(const id in rd.entries){if(id in t) t[id]+=score(rno(rd,r),rd.entries[id],rd.tv)||0}});if(g.penal)for(const id in g.penal){if(id in t)t[id]-=(+g.penal[id]||0)}return t}
+function manPlace(g,id){const v=(g.place||{})[id];return v===1||v===2||v===3||v===-1?v:0}
+function totalsOf(g){if(g.manual){const t={};g.players.forEach(p=>{const v=manPlace(g,p.id);t[p.id]=v===1?3:v===2?2:v===3?1:v===-1?-1:0});return t}const t={};g.players.forEach(p=>t[p.id]=0);g.rounds.forEach((rd,r)=>{for(const id in rd.entries){if(id in t) t[id]+=score(rno(rd,r),rd.entries[id],rd.tv)||0}});if(g.penal)for(const id in g.penal){if(id in t)t[id]-=(+g.penal[id]||0)}return t}
 /* 💩 étoiles de pénalité : -10 pts potentiels chacune, sentence décidée en fin de partie */
 const STAR_PTS=10;
 function starsOf(g,id){return ((g||state).stars||{})[id]||0}
@@ -1187,9 +1207,10 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.closest)return
 
 /* ---- règlement du Domaine ---- */
 const MIN_P=4, MAX_P=11, MIN_ROUNDS=7;
-function counted(g){const n=g.players.length;return !!g.finished&&g.rounds.length>=MIN_ROUNDS&&n>=MIN_P&&n<=MAX_P}
-function whyNotCounted(g){const n=g.players.length,w=[];if(!g.finished)w.push('interrompue');if(g.rounds.length<MIN_ROUNDS)w.push(`moins de ${MIN_ROUNDS} manches`);if(n<MIN_P)w.push(`moins de ${MIN_P} pirates`);if(n>MAX_P)w.push(`plus de ${MAX_P} pirates`);return w.join(', ')}
+function counted(g){const n=g.players.length;return !!g.finished&&(g.manual||g.rounds.length>=MIN_ROUNDS)&&n>=MIN_P&&n<=MAX_P}
+function whyNotCounted(g){const n=g.players.length,w=[];if(!g.finished)w.push('interrompue');if(!g.manual&&g.rounds.length<MIN_ROUNDS)w.push(`moins de ${MIN_ROUNDS} manches`);if(n<MIN_P)w.push(`moins de ${MIN_P} pirates`);if(n>MAX_P)w.push(`plus de ${MAX_P} pirates`);return w.join(', ')}
 function tpoints(g){
+  if(g.manual){const o={};g.players.forEach(p=>{const v=manPlace(g,p.id);o[p.id]=v===1?5:v===2?3:v===3?1:v===-1?-1:0});return o}
   const t=totalsOf(g), ids=g.players.map(p=>p.id), vals=ids.map(i=>t[i]), mn=Math.min(...vals), mx=Math.max(...vals), out={};
   if(mn===mx){ids.forEach(i=>out[i]=5);return out}
   ids.forEach(i=>{const rank=1+vals.filter(v=>v>t[i]).length;out[i]=t[i]===mn?-1:rank===1?5:rank===2?3:rank===3?1:0});
@@ -1199,6 +1220,7 @@ function tpHTML(g){const tp=tpoints(g),rk=rankingOf(g);return rk.map(o=>`<span c
 
 /* ---- titres de fin de partie ---- */
 function titlesOf(g){
+  if(g.manual)return [];
   const P=g.players, st={}; P.forEach(p=>st[p.id]={exact:0,miss:0,pir:0,mer:0,zero:0,best:-Infinity});
   g.rounds.forEach((rd,r)=>{for(const id in rd.entries){const e=rd.entries[id],s=st[id];if(!s||!e)continue;
     if(e.bid===e.tricks){s.exact++; if(e.bid===0)s.zero++; s.pir+=e.pirates||0; if(e.mermaid)s.mer++} else s.miss++;
@@ -1479,6 +1501,7 @@ function topbar(){
 }
 function bindCommon(){
   bindPen(); resolveNames();
+  const mn=document.getElementById('manNew'); if(mn) mn.onclick=()=>{ui.man=null};
   const ne=document.getElementById('navEntry'); if(ne) ne.onclick=ev=>{ev.preventDefault();history_clear()};
   const s=document.getElementById('snd'); if(s) s.onclick=toggleSound;
   const mb=document.getElementById('meBtn'); if(mb&&!mb.getAttribute('href')) mb.onclick=openWho;
@@ -1953,6 +1976,7 @@ function renderHistory(){
   let html=header('Historique des parties','');
   if(!games.length) html+=`<section class="panel"><h2>Aucune partie archivée</h2><p class="sub">Une partie s'archive ici dès qu'elle se termine (10<sup>e</sup> manche ou dernier tour proclamé avant les annonces), ou comme interrompue quand on relance une nouvelle partie en cours de route.</p></section>`;
   else html+=`<section class="panel"><h2>Parties</h2><div style="display:flex;flex-direction:column;gap:10px">${games.map(g=>{
+    if(g.manual)return manCardHTML(g);
     const rk=rankingOf(g),best=rk[0].t;
     return `<details class="pcard"><summary><b>${esc(fdate(g.date))}</b>${g.name?` · <i>${esc(g.name)}</i>`:''} · ${g.finished?`Vainqueur : <span style="color:var(--brass)">${rk.filter(o=>o.t===best).map(o=>pname(o.p)).join(' & ')}</span>${g.rounds.length<ROUNDS?` <span class="dealpill">${g.rounds.length} manches</span>`:''}`:`Interrompue après ${g.rounds.length} manche(s)`}
       <div class="sub">${rk.map(o=>`${esc(o.p.name)} ${o.t}`).join(' · ')}</div>
@@ -1965,7 +1989,7 @@ function renderHistory(){
     html+=`<section class="panel"><details id="trashBox" ${ui.trashOpen?'open':''}><summary>Corbeille (${trash.length})</summary>
       <p class="sub">Les parties supprimées restent ${TRASH_DAYS} jours ici, puis disparaissent pour de bon.</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${trash.map(g=>{const left=Math.max(0,Math.ceil(TRASH_DAYS-(Date.now()-Date.parse(g.deletedAt))/DAY));const rk=rankingOf(g);
-        return `<div class="row pcard" style="flex-direction:row"><div class="grow" style="min-width:0"><b>${esc(fdate(g.date))}</b><div class="sub">${rk.map(o=>`${esc(o.p.name)} ${o.t}`).join(' · ')}</div><div class="sub">Suppression définitive dans ${left} jour${left>1?'s':''}</div></div><button class="btn" data-restore="${esc(g.id)}">Restaurer</button></div>`}).join('')}</div>
+        return `<div class="row pcard" style="flex-direction:row"><div class="grow" style="min-width:0"><b>${esc(fdate(g.date))}</b>${g.manual?' <small class="mantag">✍️ saisie manuelle</small>':''}<div class="sub">${g.manual?manLine(g):rk.map(o=>`${esc(o.p.name)} ${o.t}`).join(' · ')}</div><div class="sub">Suppression définitive dans ${left} jour${left>1?'s':''}</div></div><button class="btn" data-restore="${esc(g.id)}">Restaurer</button></div>`}).join('')}</div>
       ${ui.confirmEmpty?`<div class="confirm" style="margin-top:10px"><b>Vider la corbeille ?</b><span class="sub">${trash.length} partie(s) seront effacées définitivement.</span><div class="row"><button class="btn danger" id="emptyYes">Oui, vider</button><button class="btn ghost" id="emptyNo">Annuler</button></div></div>`:`<button class="btn danger" id="empty" style="margin-top:10px">Vider la corbeille</button>`}
     </details></section>`;
   }
@@ -1973,6 +1997,7 @@ function renderHistory(){
   app.innerHTML=html;
   const tb=document.getElementById('trashBox'); if(tb) tb.addEventListener('toggle',()=>{ui.trashOpen=tb.open});
   const raw=id=>history.find(h=>h.id===id);
+  app.querySelectorAll('[data-manedit]').forEach(b=>b.onclick=()=>{const g=raw(b.dataset.manedit);if(!g)return;ui.man={id:g.id,day:localDay(g.date),players:clone(g.players),place:clone(g.place||{}),q:''};location.hash='#hors-appli'});
   app.querySelectorAll('[data-trash]').forEach(b=>b.onclick=()=>{const g=raw(b.dataset.trash);if(g){saveHist(Object.assign({},g,{deletedAt:new Date().toISOString()}));keepScroll(renderHistory)}});
   app.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{const g=raw(b.dataset.restore);if(g){const c=Object.assign({},g);delete c.deletedAt;saveHist(c);keepScroll(renderHistory)}});
   const on=(id,f)=>{const el=document.getElementById(id);if(el)el.onclick=f};
@@ -2093,14 +2118,14 @@ function palmares(pid){
   games.forEach(g=>{const me=g.players.find(p=>pkey(p)===pid);if(!me)return;const rk=rankingOf(g),t=totalsOf(g),pos=1+rk.filter(o=>o.t>t[me.id]).length;
     out.games++;if(pos===1)out.wins++;if(counted(g))out.tp+=tpoints(g)[me.id];
     const tt=titlesOf(g).filter(x=>(x.ids||[]).includes(me.id)).map(x=>x.t);tt.forEach(x=>out.titles[x]=(out.titles[x]||0)+1);
-    if(out.last.length<6)out.last.push({date:g.date,name:g.name,pos,n:g.players.length,pts:t[me.id],titles:tt})});
+    if(out.last.length<6)out.last.push({date:g.date,name:g.name,pos,n:g.players.length,pts:g.manual?null:t[me.id],titles:tt,manual:!!g.manual,last:g.manual&&manPlace(g,me.id)===-1})});
   return out;
 }
 function palmSeasons(pid){const C=champPalm(pid);return C.length?`<div class="ptitles pseas">${C.map(c=>`<a class="ptl" href="#tournoi" data-goseason="${c.n}">S${c.n}${c.live?'*':''} : ${medal(c.rank)} · ${nfr(c.pts)} pts · ${c.games} p.</a>`).join('')}</div>`:''}
 function palmHTML(pid,noSeasons){const P=palmares(pid),SZ=noSeasons?'':palmSeasons(pid);if(!P.games)return SZ?`<div class="palm"><div class="sub">Tournoi (* saison en cours)</div>${SZ}</div>`:'<p class="sub" style="margin:4px 0 0">Pas encore de partie terminée.</p>';
   return `<div class="palm">${SZ?`<div class="sub">Tournoi (* saison en cours)</div>${SZ}`:''}<div class="sub">${P.games} partie${P.games>1?'s':''} · ${P.wins} victoire${P.wins>1?'s':''}${P.tp?` · ${fmt(P.tp)} pts de tournoi`:''}</div>
   ${Object.keys(P.titles).length?`<div class="ptitles">${Object.entries(P.titles).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<span class="ptl">${esc(t)}${n>1?` <b>×${n}</b>`:''}</span>`).join('')}</div>`:''}
-  <ul class="plast">${P.last.map(x=>`<li><span>${esc(fdate(x.date))}${x.name?` · <i>${esc(x.name)}</i>`:''}</span><span>${x.pos===1?'🥇':x.pos===2?'🥈':x.pos===3?'🥉':x.pos+'<sup>e</sup>'}/${x.n} · <b>${x.pts}</b> pts</span>${x.titles.length?`<small>${x.titles.map(esc).join(' · ')}</small>`:''}</li>`).join('')}</ul></div>`}
+  <ul class="plast">${P.last.map(x=>`<li><span>${esc(fdate(x.date))}${x.name?` · <i>${esc(x.name)}</i>`:''}</span><span>${x.manual?`${x.pos===1?'🥇':x.pos===2?'🥈':x.pos===3?'🥉':x.last?'dernier':'—'}/${x.n} · <small class="mantag">✍️ hors appli</small>`:`${x.pos===1?'🥇':x.pos===2?'🥈':x.pos===3?'🥉':x.pos+'<sup>e</sup>'}/${x.n} · <b>${x.pts}</b> pts`}</span>${x.titles.length?`<small>${x.titles.map(esc).join(' · ')}</small>`:''}</li>`).join('')}</ul></div>`}
 /* records de toutes les parties terminées */
 function recordsOf(rg){
   const games=history.filter(h=>!h.deletedAt).map(histNorm).filter(g=>g.finished&&g.rounds.length).filter(g=>{if(!rg)return true;const d=localDay(g.date);return d>=rg.from&&d<rg.to});const R={};
@@ -2126,11 +2151,11 @@ function seasonStats(){
   const byId={}; const key=pkey;
   games.forEach(g=>{
     const t=totalsOf(g),tp=tpoints(g),best=Math.max(...Object.values(t)),worst=Math.min(...Object.values(t));
-    g.players.forEach(p=>{const k=key(p);const s=byId[k]||(byId[k]={k,name:p.name,emoji:pe(p),tp:0,games:0,wins:0,pts:0,best:-Infinity,bids:0,exact:0,pir:0,mer:0,zero:0,last:0});
-      s.games++;s.tp+=tp[p.id];s.pts+=t[p.id];if(t[p.id]===best)s.wins++;if(t[p.id]===worst&&g.players.length>2)s.last++;if(t[p.id]>s.best)s.best=t[p.id];
+    g.players.forEach(p=>{const k=key(p);const s=byId[k]||(byId[k]={k,name:p.name,emoji:pe(p),tp:0,games:0,pg:0,wins:0,pts:0,best:-Infinity,bids:0,exact:0,pir:0,mer:0,zero:0,last:0});
+      s.games++;s.tp+=tp[p.id];if(!g.manual){s.pg++;s.pts+=t[p.id];if(t[p.id]>s.best)s.best=t[p.id]}if(t[p.id]===best)s.wins++;if(t[p.id]===worst&&g.players.length>2)s.last++;
       g.rounds.forEach(rd=>{const e=rd.entries[p.id];if(!e)return;s.bids++;if(e.bid===e.tricks){s.exact++;s.pir+=e.pirates||0;if(e.mermaid)s.mer++;if(e.bid===0)s.zero++}})});
   });
-  return {games:games.length,list:Object.values(byId).sort((a,b)=>b.tp-a.tp||b.wins-a.wins||(b.pts/b.games)-(a.pts/a.games))};
+  return {games:games.length,list:Object.values(byId).sort((a,b)=>b.tp-a.tp||b.wins-a.wins||(b.pg?b.pts/b.pg:0)-(a.pg?a.pts/a.pg:0))};
 }
 const CHAMP={names:["Sylvain","Fahamy","Marie","Benjamin","Marion","Steevy","Vincent D","Mariam","Morgane","Nicolas R","Baptiste","Mehdi","Vincent B","Vincent C","Jonathan","Julie","Romain","Thibaud","Christine","Philippe R.","Mathieu","Loreleï","Sylvain P.","Marjolaine","Christophe","Nicolas P.","Pierre M.","Loïc","Murielle","Steve","Victor","Matéo","Vincent G","Julien P","Vincent A (?)","Fanny","Malik","Baptiste S","Lili","Bruno H","Eric","Brunilde","Clément"],ids:{"Fahamy":"p2x7p490o","Sylvain":"psylvain27g","Benjamin":"pben27k","Vincent B":"pmwxic6d33m3z","Vincent D":"pmwxicfchsafv","Julie":"pmwxibxvxji6c","Marie":"pmarie27b","Mariam":"p0xb9jrdb","Mathieu":"pmichou27f","Loïc":"pmwxic54ocyg0","Baptiste":"pbaptiste27l","Murielle":"pmwxicdteae93","Steevy":"p1xxbh900","Jonathan":"pjonathan27c","Mehdi":"pmehgi27j","Marjolaine":"pmwxic1cwulic","Morgane":"pmorgane27a","Philippe R.":"pmwxic2x5wggj","Vincent C":"pvici27e","Brunilde":"pburnilde27i","Sylvain P.":"psylvainp27h","Steve":"pmwyy7mnvy6pp","Nicolas P.":"pnicolas27d","Marion":"pxlmarion","Nicolas R":"pxlnicolasr","Romain":"pxlromain","Thibaud":"pxlthibaud","Christine":"pxlchristine","Loreleï":"pxllorelei","Christophe":"pxlchristophe","Pierre M.":"pxlpierrem","Victor":"pxlvictor","Matéo":"pxlmateo","Vincent G":"pxlvincentg","Julien P":"pxljulienp","Vincent A (?)":"pxlvincenta","Fanny":"pxlfanny","Malik":"pxlmalik","Baptiste S":"pxlbaptistes","Lili":"pxllili","Bruno H":"pxlbrunoh","Eric":"pxleric","Clément":"pxlclement"},seasons:[[["250306",[0,1,1,5,2,-1,3,5,4,0,5,0]],["250311",[6,3,2,1,7,5,8,-1]],["250313",[0,3,6,5,3,-1,9,1]],["250313",[1,5,10,3,7,-1,11,1]],["250320",[0,-1,10,5,2,1,7,3]],["250325",[0,5,12,-1,7,3,9,1]],["250326",[0,-1,10,5,3,1,11,-1]],["250327",[12,3,6,5,8,1]],["250409",[12,3,1,3,10,5,13,-1]],["250410",[7,3,3,1,14,-1,15,5]],["250415",[2,3,7,-1,9,5]],["250430",[0,1,1,-1,10,5,11,3]],["250505",[0,5,6,3,10,3,14,-1]],["250506",[12,3,6,-1,2,1,11,5]],["250507",[0,3,12,-1,10,5,15,1]],["250514",[0,3,10,5,13,-1,16,1]],["250515",[0,1,12,0.1,6,-1,10,5,3,3]],["250520",[10,3,7,5,14,3,16,-1]],["250526",[12,-1,6,5,10,1,3,3,16,1]],["250527",[6,-1,10,3,2,5,7,1]],["250528",[6,1,1,3,3,-1,8,5]],["250602",[10,3,3,-1,14,5,16,1]],["250603",[0,3,10,1,8,5,11,-1]],["250604",[0,3,10,3,14,5,13,-1]],["250605",[6,3,1,-1,9,3,13,5]],["250610",[0,1,2,5,11,3,15,-1]],["250611",[12,3,1,-1,3,5,5,1]],["250612",[0,5,1,1,7,-1,3,1,16,5]],["250613",[1,5,10,-1,2,1,11,3]],["250617",[0,5,1,3,10,-1,3,3,15,3]],["250618",[10,1,3,3,15,5,5,-1]],["250619",[1,1,3,3,9,-1,15,5]]],[["250623",[3,3,1,0,14,-1,15,0,16,1,5,5,12,0]],["250625",[3,1,1,-1,15,3,16,5,5,0]],["250626",[10,3,3,0,1,1,14,0,7,0,16,5,5,0,12,0,6,-1]],["250627",[10,5,1,1,5,0,12,3,13,0,6,-1]],["250630",[10,1,3,5,1,3,14,0,16,0,5,0,12,0,6,-1]],["250701",[10,-1,1,5,15,0,7,1,2,0,12,1,6,5]],["250701",[3,-1,14,1,11,0,8,5,16,0,5,0,0,3]],["250702",[10,5,3,3,1,0,16,3,5,0,0,-1,12,0,6,0]],["250703",[10,5,7,1,2,-1,16,3,5,0,6,0]],["250703",[3,3,1,0,15,0,8,0,9,1,0,-1,12,5]],["250707",[1,3,14,-1,5,5,0,0,12,1,6,0]],["250708",[1,1,7,3,8,0,5,-1,12,5]],["250709",[1,0,15,1,4,-1,16,3,5,0,0,0,12,0,6,5]],["250710",[1,0,7,3,8,1,16,5,6,-1]],["250710",[15,3,5,5,0,1,12,-1]],["250715",[1,3,14,-1,16,5,5,1]],["250717",[10,0,3,5,1,0,14,0,15,5,8,0,16,-1,5,1,17,0]],["250721",[10,1,1,5,14,-1,16,0,5,3,6,0]],["250722",[10,0,1,0,15,-1,7,3,16,1,5,5,6,0]],["250723",[10,0,3,5,1,1,16,-1,5,5,6,0]],["250724",[10,-1,3,3,1,0,14,0,15,1,7,0,16,0,5,0,6,5]],["250731",[10,5,3,0,7,-1,2,1,8,0,13,0,6,3]],["250805",[10,0,1,3,7,0,11,-1,5,0,13,1,6,5]],["250807",[10,0,1,-1,7,1,11,0,5,3,13,5]],["250808",[10,1,1,3,11,-1,5,5,13,0]],["250811",[10,1,2,3,11,-1,5,0,0,5,12,0,6,0]],["250812",[7,0,2,0,5,-1,0,3,12,5,6,3]],["250819",[1,1,2,1,11,0,8,3,16,5,5,0,0,-1]],["250820",[1,-1,0,5,12,1,18,3]],["250821",[1,-1,2,5,9,-1,5,1,12,3]],["250827",[3,0,1,1,15,-1,11,3,16,2,13,0]],["250828",[10,0,3,0,2,-1,11,0,9,3,16,5,0,1]],["250902",[10,-1,3,0,2,1,8,3,9,5,16,0,0,0]],["250904",[10,-1,1,3,11,0,9,3,16,0,0,5,6,0]],["250908",[10,5,3,5,1,-1,16,1,0,0]],["250909",[10,0,3,0,15,-1,9,5,16,1,0,3]],["250911",[10,5,3,1,1,3,11,-1]],["250915",[10,-1,3,1,1,0,2,5,9,0,16,0,0,3]],["250916",[10,5,3,3,14,0,7,0,11,-1,9,0,0,1]],["250917",[10,3,1,1,9,-1,12,0,19,5]],["250922",[3,0,1,0,2,0,11,5,0,5,12,-1,6,1]],["250923",[3,3,15,0,7,1,2,5,6,0,20,-1]],["250925",[3,0,1,0,7,-1,2,3,4,5,0,0,12,0,6,0,20,1]],["250929",[3,1,1,5,15,0,12,3,6,-1,20,1]],["250930",[3,1,1,-1,7,0,2,0,12,3,6,5,20,0]],["251002",[3,0,1,-1,15,5,7,0,2,3,9,0,0,0,12,1]],["251003",[10,3,1,0,12,5]],["251006",[10,0,3,3,1,-1,2,5,11,0,0,1,20,0]],["251007",[3,1,7,3,2,-1,8,0,0,0,12,5]],["251008",[10,5,3,-1,1,3,12,1]],["251009",[3,5,1,1,7,0,0,3,6,0,20,-1]],["251014",[3,1,1,5,15,3,7,0,0,0,20,0]],["251016",[10,5,1,0,15,0,11,1,16,-1,0,0,20,3]],["251016",[3,0,7,1,2,3,9,5,12,0,6,-1]],["251021",[15,0,7,0,2,0,12,-1,6,5,21,1,20,3]],["251022",[3,0,1,1,7,5,2,5,13,-1,6,0,21,0]],["251023",[3,0,1,3,15,-1,7,5,2,0,9,1,12,0,13,-1,20,0]],["251028",[15,0,7,0,2,0,8,1,9,5,0,1,6,5,22,-1,20,0]],["251030",[10,3,1,0,15,0,7,5,0,-1,20,1]],["251103",[3,1,2,0,0,3,12,5,6,-1]],["251104",[10,3,3,-1,1,0,15,5,7,1,2,0,6,0,23,0,24,0]],["251105",[3,1,1,-1,7,3,13,5,17,0]],["251106",[10,1,14,0,15,5,7,-1,0,3,12,0]],["251112",[10,1,3,5,1,0,14,0,15,-1,2,3,0,0,17,0]],["251113",[10,0,3,0,1,5,14,3,7,0,8,0,0,-1,12,3]],["251117",[3,5,1,1,11,3,0,0,6,0,20,-1]],["251119",[3,5,15,3,12,1,23,-1,25,0]],["251120",[3,3,1,0,15,0,7,5,8,3,12,0,6,-1,20,0]]],[["251124",[14,-1,15,0,8,3,0,0,12,0,6,1,20,5,23,0]],["251125",[10,5,3,5,14,-1,2,1,11,0,20,0]],["251201",[3,0,1,0,2,1,11,0,0,-1,12,3,6,0,20,0,25,5]],["251202",[10,5,15,0,7,-1,2,0,8,0,0,1,6,1,20,3]],["251208",[3,3,1,5,14,0,0,0,6,1,20,-1,25,0]],["251209",[3,0,7,3,2,0,8,-1,0,3,12,0,6,0,20,5]],["251215",[3,5,15,3,11,0,9,1,12,-1]],["251216",[10,0,3,0,1,0,15,0,7,5,11,1,9,-1,12,0,13,3]],["251218",[3,3,1,5,0,1,12,-1]],["251218",[10,0,15,0,7,0,2,0,11,3,12,-1,6,1,20,0,23,0,25,5]],["251230",[2,3,12,1,6,-1,26,5]],["260105",[10,5,3,0,1,0,14,1,15,1,2,1,11,3,12,0,23,-1,25,0]],["260106",[3,1,15,3,7,0,12,0,13,-1,21,5,25,0]],["260107",[3,1,1,0,14,-1,2,0,0,3,27,5]],["260108",[3,5,1,0,15,0,7,3,8,-1,0,0,12,0,6,0,25,3]],["260109",[0,5,13,3,20,1,28,0,27,-1]],["260112",[3,3,1,1,15,5,2,0,0,-1,12,0]],["260113",[1,1,15,5,7,3,8,0,28,-1]],["260114",[3,0,1,1,0,5,12,0,13,-1,25,3]],["260115",[3,3,7,0,8,0,0,1,12,5,28,-1]],["260116",[1,-1,11,3,0,1,27,5]],["260119",[3,5,1,0,0,3,12,1,6,-1]],["260120",[10,0,3,0,1,-1,15,0,7,0,2,0,9,3,0,5,12,1]],["260121",[3,3,1,0,9,5,0,1,12,1,23,0,27,-1]],["260123",[15,0,2,-1,13,3,19,0,22,0,23,5,27,1]],["260126",[10,0,14,-1,15,0,11,1,8,5,0,5,22,0,20,-1,27,0]],["260127",[15,5,7,0,9,0,5,1,0,0,13,0,6,1,20,3,28,-1]],["260128",[14,-1,15,3,5,1,12,0,23,5]],["260129",[10,5,7,-1,2,3,5,1,12,0,28,0]],["260202",[3,3,14,-1,5,1,0,5,23,0]],["260202",[2,3,12,0,6,3,20,0,28,-1,27,5]],["260203",[2,-1,5,5,12,1,6,3,20,-1]],["260203",[3,5,15,3,8,-1,9,0,0,1]],["260204",[3,0,14,5,15,0,9,1,5,3,0,-1]],["260205",[15,0,9,1,5,5,0,3,12,0,23,-1,28,0]],["260209",[3,3,5,0,0,0,6,5,24,-1,27,1]],["260210",[7,3,11,-1,9,0,5,1,12,0,6,5,20,0]],["260210",[10,-1,3,5,15,3,8,1,0,0,28,0]],["260211",[10,1,3,3,14,0,15,5,5,0,0,-1,12,0]],["260212",[3,0,15,0,7,3,9,-1,5,1,12,5,6,0,28,0]],["260213",[10,5,14,-1,11,0,0,1,20,3]],["260216",[3,1,15,5,2,0,11,3,12,-1,25,0]],["260216",[14,0,5,5,0,1,6,0,20,3,23,-1,28,0]],["260217",[3,0,1,0,15,5,7,0,2,0,8,0,9,5,5,-1,0,1,20,0]],["260218",[3,0,1,0,15,3,8,-1,5,5,0,1,12,0]],["260219",[3,3,1,1,15,5,7,0,2,0,11,0,8,0,9,-1,5,1,0,0,20,0]],["260220",[15,5,5,0,12,-1,20,5,23,5]],["260223",[1,0,2,3,5,0,12,0,6,-1,22,1,20,0,27,5]],["260224",[1,-1,2,0,9,1,5,5,12,0,21,0,28,3]],["260225",[1,1,15,0,8,3,5,0,12,-1,6,5,20,0]],["260226",[1,1,15,-1,7,3,8,5,9,0,20,0]],["260227",[11,0,5,-1,13,0,23,1,28,5,27,3]],["260302",[3,5,1,1,15,-1,5,0,0,0,22,0,28,5]],["260303",[3,1,15,5,5,0,0,0,17,-1,12,3]],["260304",[3,5,1,0,14,-1,15,0,5,1,12,0,6,0,22,0,25,3,27,0]],["260305",[2,5,5,1,6,3,20,0,25,-1,28,0,27,0]],["260309",[3,1,1,3,5,-1,6,5,25,0]],["260310",[10,3,3,-1,1,0,15,1,5,0,12,5]],["260311",[3,-1,1,3,14,0,15,0,5,1,12,0,25,5]],["260312",[14,0,7,5,2,0,8,3,9,-1,5,0,6,0,20,1]],["260313",[1,3,2,0,11,0,0,5,20,3,23,3,27,-1]],["260316",[3,5,1,0,15,1,0,0,6,3,20,-1]],["260316",[14,0,2,1,11,-1,12,3,19,5,22,0,27,0]],["260317",[3,1,1,3,7,0,11,0,5,5,6,0,28,-1]],["260318",[3,0,1,0,15,0,5,1,0,3,6,-1,25,5]],["260319",[3,5,7,-1,0,1,6,3,20,0,25,0]],["260319",[10,5,1,0,15,1,5,3,22,0,29,-1]],["260320",[15,1,2,3,5,5,12,0,6,-1]],["260323",[3,-1,14,1,5,3,20,5]],["260324",[8,1,9,-1,5,0,0,0,12,0,20,3,25,5,28,0]],["260325",[1,0,9,3,5,3,0,0,12,0,13,0,25,5,30,-1]],["260326",[3,3,7,0,9,5,0,1,12,-1,6,0]],["260326",[1,1,15,5,2,0,11,0,5,-1,20,0,31,3]],["260327",[1,0,2,5,5,0,12,-1,20,3,23,1]],["260330",[3,5,2,3,11,3,5,-1,0,0,12,0,6,0,19,0,25,0,27,0]],["260331",[3,0,14,0,15,5,2,-1,8,0,5,0,12,1,6,0,19,3,28,0]],["260401",[3,0,1,1,15,0,0,3,6,5,25,-1]],["260401",[9,3,5,0,12,5,19,-1,28,0,27,1]],["260402",[3,5,15,0,2,3,8,3,9,-1,0,3,12,0,19,0]],["260402",[1,5,14,-1,11,-1,5,3,6,0,20,0,28,1]],["260403",[1,0,15,5,0,3,6,0,19,-1,27,3]],["260407",[3,0,15,0,7,1,2,0,12,3,6,0,20,5,25,-1,28,0,27,0]],["260408",[15,5,9,0,13,1,20,-1,25,3,27,0]],["260408",[10,1,3,0,1,5,0,-1,12,0,6,3]],["260409",[3,-1,7,0,2,5,0,3,12,1,20,0]],["260410",[6,3,20,1,32,5,33,-1]],["260413",[1,5,12,0,19,1,28,-1,27,3,31,0]],["260413",[3,-1,15,0,8,0,0,0,6,1,20,5,23,3]],["260414",[7,3,8,1,12,-1,6,5,20,0,25,0]],["260414",[3,1,14,1,15,3,9,0,0,0,23,0,27,5,31,0]],["260415",[3,5,15,-1,0,3,12,0,19,1,25,0,27,0]],["260416",[3,5,7,1,0,3,19,-1,25,0]],["260416",[1,3,15,-1,2,0,9,5,12,0,28,1]],["260417",[1,3,0,5,34,0,13,-1,6,1,21,-1]],["260420",[14,-1,12,3,6,5,25,1,28,0,31,0]],["260421",[7,0,2,-1,8,0,5,1,6,3,20,0,25,5]],["260422",[1,1,7,0,5,3,12,5,6,0,25,-1]],["260423",[1,0,7,5,2,0,5,0,6,0,20,3,28,1,27,-1,31,0]],["260424",[10,5,14,-1,2,3,5,0,20,1]],["260427",[3,-1,1,5,15,0,11,0,0,-1,23,1,27,3]],["260427",[10,3,3,1,1,0,15,0,11,-1,0,-1,23,5,27,0]],["260427",[3,5,7,-1,9,0,25,3,28,1]],["260429",[3,0,1,0,15,1,9,-1,0,5,23,5,25,0]],["260429",[8,-1,19,1,20,5,27,3]],["260430",[3,0,1,3,15,-1,7,0,11,0,9,0,0,1,23,1,27,5]],["260504",[3,0,1,-1,2,0,11,1,0,5,12,0,6,0,19,5,28,0,27,0]],["260505",[8,0,9,-1,12,3,19,0,28,5,27,1]],["260505",[3,0,1,0,15,1,0,5,6,-1,23,3]],["260506",[3,-1,15,3,19,5,23,1,25,0]],["260507",[3,0,2,5,9,0,0,0,12,0,19,3,21,-1,23,0,28,0,31,1]],["260511",[3,5,14,1,2,-1,8,0,0,0,12,0,6,3,31,0]],["260512",[10,5,3,3,2,-1,11,0,0,0,12,1,23,0]],["260513",[3,5,15,0,0,-1,12,0,6,1,19,0,25,3,28,0]]],[["260519",[12,3,1,0,6,0,25,1,0,0,3,0,7,0,9,5,19,0,8,0]],["260520",[12,0,1,0,6,0,27,-1,0,0,3,5,19,5,14,0,8,1,30,0]],["260521",[12,5,1,1,6,0,3,0,2,-1,7,3,30,0]],["260522",[2,-1,28,3,10,1,23,0,21,5]],["260526",[12,0,1,0,6,-1,25,3,0,0,3,5,2,0,23,1]],["260527",[12,1,1,5,6,0,25,0,15,0,27,0,0,3,3,0,8,0,20,-1]],["260528",[12,0,1,3,6,0,25,0,27,5,3,1,19,0,20,-1]],["260529",[1,5,6,1,0,5,20,-1,34,0]],["260529",[15,5,27,3,3,-1,19,0,35,0,36,0,37,0]],["260601",[1,0,6,3,25,-1,15,3,3,5,28,3,20,0]],["260602",[6,1,15,0,27,5,7,-1,19,3]],["260603",[12,5,1,3,25,-1,15,3,27,0,3,0,7,0,19,0,21,0]],["260604",[12,0,1,0,6,1,27,5,3,0,2,3,7,0,23,0,20,-1]],["260609",[12,0,25,5,15,-1,0,1,7,-1,9,5]],["260610",[12,0,25,0,15,0,27,-1,0,0,2,3,9,5,19,0,31,3,30,0]],["260611",[1,0,25,-1,15,5,7,3,10,1,19,0]],["260611",[27,1,0,3,3,0,9,5,23,-1,20,0]],["260612",[1,0,15,1,27,0,2,3,10,-1,23,0,20,5]],["260615",[12,-1,6,5,15,0,0,1,2,0,20,3]],["260616",[12,1,6,0,15,0,27,3,0,0,28,0,10,0,9,5,14,0,11,0,20,0,21,-1]],["260617",[1,1,6,0,15,-1,27,3,0,0,2,5,28,0,14,0,20,0]],["260618",[12,5,1,0,6,-1,27,3,0,0,2,0,28,1,14,0]],["260619",[12,1,27,-1,0,0,28,0,11,5,30,3]],["260622",[12,0,1,5,6,-1,27,3,0,0,28,3,14,0,11,0,22,0]],["260623",[1,0,6,1,27,-1,0,0,10,3,11,5]],["260623",[1,-1,6,1,15,3,27,5,0,0,10,1,14,0]],["260624",[12,1,25,3,0,-1,23,5]],["260625",[12,0,25,5,15,1,28,-1,19,3,20,0]],["260625",[1,5,27,0,0,-1,2,1,11,3,23,1]],["260626",[12,0,1,-1,15,3,27,1,0,0,23,0,21,5]],["260629",[1,3,25,-1,15,0,27,0,28,1,14,5,11,0]],["260630",[12,0,1,5,25,-1,15,3,27,0,2,0,19,0,14,0,11,1,23,0]],["260703",[1,-1,27,5,28,1,19,3]],["260703",[1,1,27,3,28,5,19,-1]],["260706",[1,3,6,0,25,0,15,5,27,0,28,0,31,3,20,-1,38,0]],["260707",[1,0,6,0,25,3,15,1,27,5,23,0,20,0,38,-1]],["260708",[1,-1,6,0,25,5,15,1,27,0,19,3,23,0,20,0]],["260709",[12,0,6,5,15,-1,27,0,0,1,20,3]],["260709",[1,0,28,1,31,5,22,3,24,0,17,-1]],["260710",[12,1,1,1,28,0,10,3,19,0,20,5,38,0,29,-1]],["260715",[12,5,1,1,6,-1,9,3,8,1]],["260716",[1,0,27,-1,28,0,31,1,8,5,30,3,24,0,29,0]],["260717",[12,5,1,-1,27,0,28,3,38,1]],["260720",[1,3,6,5,15,-1,28,0,31,0,20,1]],["260721",[1,0,6,3,25,1,15,1,28,0,10,5,20,0,38,0,39,-1]],["260722",[1,0,6,-1,25,3,15,0,27,0,28,1,14,5,20,0]],["260723",[1,0,6,1,25,-1,2,3,7,5,31,1,8,0]],["260724",[1,5,6,3,15,1,14,0,23,0,38,-1]],["260727",[1,-1,6,3,25,0,0,0,2,5,14,0,23,0,20,0,38,1]],["260728",[6,0,25,0,0,0,2,-1,28,5,14,0,20,5,38,0,24,1]],["260729",[1,0,6,0,25,1,0,5,28,0,23,-1,38,3]],["260730",[1,1,6,5,0,0,28,0,7,-1,10,0,8,3,24,0]],["260803",[1,5,6,0,25,3,0,-1,3,0,28,5,38,0]],["260804",[1,0,25,5,0,0,3,0,2,0,7,-1,10,3,9,0,8,3,40,0]],["260805",[1,-1,6,0,25,0,0,5,3,3,28,0,8,0,20,1]],["260806",[1,3,6,0,0,0,3,-1,2,0,7,5,23,0,20,1,24,0]],["260810",[6,3,25,0,3,3,2,0,28,5,20,0,41,-1,38,0]],["260811",[6,0,25,3,3,0,2,-1,28,1,7,0,10,5,20,0,38,0,17,0]],["260812",[6,3,25,0,19,5,20,-1,13,3,38,0]],["260813",[6,3,2,5,7,3,19,0,41,-1,38,0]],["260817",[12,-1,1,3,6,0,25,1,15,5,0,0,3,0,11,0]],["260818",[1,0,25,1,15,5,0,3,3,0,19,-1]],["260818",[12,1,6,0,7,5,11,3,20,-1,41,0,24,0,39,0]],["260819",[12,5,1,0,15,1,27,1,0,3,3,0,19,0,20,-1]],["260820",[6,-1,27,0,0,1,3,5,7,3,20,0]],["260820",[12,5,1,1,15,0,8,-1,41,3]],["260821",[6,3,15,0,27,0,0,5,2,-1,11,0,8,3]],["260824",[12,5,1,5,6,-1,25,0,15,0,27,5,0,0,20,0]],["260825",[1,1,25,5,30,3,41,-1]],["260828",[1,0,25,-1,15,3,27,1,0,5]],["260828",[12,3,1,0,6,-1,25,3,15,5,27,0,0,0,11,0]],["260829",[12,5,1,0,6,3,15,0,0,0,7,0,19,-1,31,0,11,0,41,1]],["260831",[12,5,1,0,6,3,0,0,3,0,28,0,19,-1,31,1,23,0]],["260901",[1,0,27,-1,0,5,7,0,8,1,30,3]],["260902",[12,3,1,0,25,5,28,-1,9,1,41,0]],["260902",[6,0,15,1,27,-1,0,5,3,3,19,0]],["260902",[6,5,15,3,27,-1,0,1,3,0,19,0]],["260903",[6,0,25,3,15,1,3,-1,2,5,7,0,23,0]],["260904",[12,5,6,-1,2,0,7,1,41,3,13,0]],["260907",[12,3,25,-1,15,0,3,0,2,0,10,5,31,1]],["260908",[1,-1,15,5,27,3,3,0,28,0,9,1,8,0,23,0]],["260908",[25,-1,0,5,2,1,7,3,31,0,30,0]],["260909",[1,0,25,-1,27,5,3,1,14,0,23,3,20,0]],["260910",[12,2.5,1,2.5,6,3,27,0,3,0,2,0,28,1,10,0,19,0,20,-1]],["260914",[1,0,25,5,0,3,28,1,20,-1]],["260914",[12,-1,6,1,27,0,3,5,14,5,11,0]],["260915",[12,0,1,1,27,0,3,0,28,3,7,0,19,5,30,-1]],["260915",[12,0,1,5,25,-1,27,0,3,1,2,3,28,0,7,1,19,1]],["260916",[12,0,1,5,6,-1,25,0,3,3,14,5]],["260917",[1,-1,6,5,3,0,28,1,7,0,10,3,31,0]],["260918",[12,3,1,1,6,5,2,0,11,-1]],["260921",[12,0,6,3,25,5,0,0,3,0,28,0,23,1,20,0,41,0]],["260922",[1,-1,6,5,0,0,3,3,7,0,8,1]],["260922",[12,3,25,0,15,3,2,0,9,0,11,5,20,-1]],["260923",[12,-1,1,0,15,3,27,1,0,0,3,5,19,0,14,0,8,0,41,0]],["260924",[12,5,27,0,3,3,7,-1,19,1,23,0]],["260928",[12,-1,1,0,25,5,3,0,2,3,19,1,20,0]],["260929",[12,0,27,-1,2,5,19,0,14,0,23,1,20,3]],["260929",[1,3,0,0,3,1,28,-1,7,5,31,0,8,0]],["260929",[12,0,1,-1,25,0,27,3,0,0,3,5,19,0,23,0,21,1]],["261001",[6,0,28,1,7,5,31,3,41,-1]],["261001",[12,5,27,-1,0,0,3,0,9,1,8,3]],["261002",[12,-1,6,1,15,3,27,0,10,5]],["261002",[12,1,6,5,15,0,27,3,10,-1]],["261005",[1,0,6,5,0,3,3,0,28,1,23,-1]],["261006",[1,0,6,1,25,5,0,0,2,3,7,1,10,0,31,-1,30,0]],["261007",[1,1,6,5,25,0,0,3,3,0,28,-1]],["261008",[1,5,15,3,0,-1,7,0,9,0,19,1]],["261008",[12,-1,25,5,3,3,28,0,31,0,41,3]],["261009",[12,3,2,5,10,-1,23,1]],["261012",[12,5,1,0,25,1,27,3,0,0,3,0,2,0,28,-1,14,1,21,0]],["261013",[1,3,25,0,15,0,0,1,28,0,8,-1,41,5]],["261014",[25,5,0,-1,14,1,20,3]],["261015",[1,1,15,-1,28,0,9,0,19,5,8,3]],["261015",[6,3,27,0,0,3,2,-1,14,5,20,0]],["261016",[6,0,15,5,0,1,19,0,11,-1,23,3]],["261019",[12,0,1,5,6,3,25,0,15,0,27,1,28,0,23,-1]],["261020",[12,3,1,0,6,0,25,0,15,3,2,5,7,0,20,0,41,-1]],["261021",[12,5,1,0,6,0,25,3,27,1,28,1,20,0]],["261022",[12,1,1,0,6,0,15,0,2,0,7,3,31,-1,23,5,20,0,41,0]],["261023",[12,3,27,-1,28,0,14,1,23,5]],["261026",[1,0,6,-1,25,5,27,3,3,0,2,0,28,1]],["261027",[1,0,15,1,28,-1,7,5,31,3]],["261027",[1,-1,15,5,28,0,7,1,31,3]],["261028",[1,5,25,0,3,1,28,3,17,-1]],["261029",[1,0,15,0,2,-1,28,3,9,5,30,1]],["261030",[1,0,15,3,27,-1,10,1,11,5]],["261030",[1,3,15,-1,27,1,10,5,11,0]],["261102",[12,1,1,5,25,3,27,0,0,0,3,0,2,-1,28,0,19,1,14,0]],["261103",[6,0,25,3,15,0,3,1,2,0,7,0,19,-1,31,5]]],[["261104",[1,0,14,3,15,0,27,0,23,5,25,1,19,0,12,-1]],["261105",[3,-1,15,5,2,0,31,1,12,3]],["261106",[3,0,15,3,2,0,23,1,28,5,25,0,0,0,12,-1,6,0]],["261110",[1,5,28,1,0,3,30,-1]],["261112",[1,3,15,-1,23,1,20,0,19,0,0,5]],["261113",[10,3,42,1,20,-1,19,0,6,5]],["261116",[1,0,20,5,28,-1,0,0,30,1,12,0,6,5]],["261117",[10,0,8,3,15,0,27,1,23,1,31,5,28,0,25,0,0,0,12,-1]],["261118",[1,0,14,3,15,0,27,-1,23,0,19,5,0,1,12,0]],["261119",[41,0,8,3,1,1,15,1,23,-1,31,-1,28,0,0,0,12,5]],["261120",[10,-1,1,3,11,1,13,5]],["261123",[1,3,27,0,7,0,2,1,23,0,28,1,19,-1,5,5,0,0,12,0]],["261124",[1,0,15,1,7,5,31,0,5,3,0,-1]],["261125",[41,0,14,0,15,0,27,-1,23,1,25,3,19,5,5,0,17,0,12,0,6,0]],["261126",[1,3,15,0,27,0,7,5,23,0,28,1,19,0,5,0,12,0,6,-1]]]]};
 /* ===================== Tournoi : les saisons du Domaine ===================== */
@@ -2148,7 +2173,7 @@ function champSeasons(){chNames={};
     const tp=tpoints(g),pts={};g.players.forEach(p=>{const k=pkey(p);if(k.startsWith('n:'))chNames[k]=p.name;pts[k]=tp[p.id]});
     const ks=Object.keys(pts).sort().join('|');
     if(cur.games.some(x=>x.src==='xl'&&x.d===d&&Object.keys(x.pts).sort().join('|')===ks))return;
-    cur.games.push({d,pts,src:'app',name:g.name})});
+    cur.games.push({d,pts,src:'app',name:g.name,man:!!g.manual})});
   cur.games.sort((a,b)=>a.d.localeCompare(b.d));cur.live=true;
   return S;
 }
@@ -2210,6 +2235,7 @@ function renderTournoi(){
   const S=champSeasons(),last=S[S.length-1].n;let sel=ui.season==null?last:ui.season;if(sel!=='all'&&!S.find(s=>s.n===sel))sel=last;
   const chip=(v,l)=>`<button class="chip ${sel===v?'on':''}" data-season="${v}">${l}</button>`;
   let html=header('Tournoi du Domaine','');
+  if(canWrite&&canManage()) html+=`<a class="btn mannew" href="#hors-appli" id="manNew">✍️ Ajouter une partie jouée hors appli</a>`;
   html+=`<section class="panel"><div class="chips tseas">${S.map(s=>chip(s.n,`Saison ${s.n}${s.live?' · en cours':''}`)).join('')}${chip('all','🌍 Toutes les saisons')}</div>
     <div class="chips tsort"><span class="sub">Trier par</span><button class="chip mini ${ui.tsort!=='avg'?'on':''}" data-tsort="pts">Points</button><button class="chip mini ${ui.tsort==='avg'?'on':''}" data-tsort="avg">Ratio</button></div></section>`;
   if(sel==='all'){
@@ -2236,7 +2262,7 @@ function renderTournoi(){
       <p class="sub">✅ Avec l'appli, ce genre d'erreur ne peut plus arriver : elle refuse d'inscrire une manche tant que le total des plis ne correspond pas aux cartes distribuées (« Encore 1 pli à attribuer »). Elle calcule ensuite chaque score elle-même, et affiche les points de tous (« 🔎 Voir les points ») avant de les inscrire, pour vérifier à voix haute. C'est d'ailleurs grâce à la partie saisie dans l'appli qu'on a retrouvé ce pli.</p>
     </details></section>`;
     const lastG=s.games.slice(-8).reverse();
-    html+=`<section class="panel"><div><h2>Dernières parties de la saison</h2></div><ul class="plast tlast">${lastG.map(g=>`<li><span>${esc(fd2(g.d))}${g.name?` · <i>${esc(g.name)}</i>`:''}${g.src==='app'?' <small class="sub">(appli)</small>':''}</span><span>${Object.entries(g.pts).sort((a,b)=>b[1]-a[1]).filter(([,v])=>v!==0).map(([k,v])=>`<span class="tp ${v>0?'pos':'neg'}">${chWhoHTML(k)} <b>${v>0?'+':''}${nfr(v)}</b></span>`).join(' ')}</span></li>`).join('')}</ul></section>`;
+    html+=`<section class="panel"><div><h2>Dernières parties de la saison</h2></div><ul class="plast tlast">${lastG.map(g=>`<li><span>${esc(fd2(g.d))}${g.name?` · <i>${esc(g.name)}</i>`:''}${g.src==='app'?` <small class="sub">${g.man?'(saisie manuelle)':'(appli)'}</small>`:''}</span><span>${Object.entries(g.pts).sort((a,b)=>b[1]-a[1]).filter(([,v])=>v!==0).map(([k,v])=>`<span class="tp ${v>0?'pos':'neg'}">${chWhoHTML(k)} <b>${v>0?'+':''}${nfr(v)}</b></span>`).join(' ')}</span></li>`).join('')}</ul></section>`;
     {const RS=chRecords([s]).filter(r=>!/titres de champion|points au total/.test(r.label)),nx=S.find(x=>x.n===s.n+1),rg={from:s.games[0].d,to:nx&&nx.games.length?nx.games[0].d:'9999'};
       html+=`<section class="panel"><div><h2>📜 Records de la saison ${s.n}</h2><p class="sub">Calculés sur les points de tournoi de la saison.</p></div><div class="records">${RS.map(r=>`<div class="rec"><b>${esc(r.label.replace(' sur une saison',''))}</b><span class="rv">${String(r.v).replace('.',',')} <small>${esc(r.unit)}</small></span><span>${r.who.map((k,i)=>(k?chWhoHTML(k):'')+(r.extra[i]&&!/^saison/.test(r.extra[i])?` <small>${esc(r.extra[i].replace(/^saison \d+, /,''))}</small>`:'')).join('<br>')}</span></div>`).join('')}</div></section>`;
       html+=recordsHTML(rg,`🎲 Records de jeu de la saison ${s.n}`);}
@@ -2271,7 +2297,7 @@ function renderPlayers(){
   html+=whoPanelHTML();
   html+=`<section class="panel"><details id="statsBox" ${ui.statsOpen?'open':''}><summary>📊 Stats détaillées des parties de l'appli</summary><div><p class="sub">Le classement officiel des 5 saisons est dans l'onglet <a href="#tournoi">🏆 Tournoi</a>. Ici : ${S.games} partie(s) jouée(s) dans l'appli (article 8 : 1<sup>er</sup> +5, 2<sup>e</sup> +3, 3<sup>e</sup> +1, dernier −1). Les parties de moins de ${MIN_ROUNDS} manches ou hors ${MIN_P}–${MAX_P} pirates ne comptent pas.</p></div>
     ${S.list.length?`<div class="tablewrap"><table class="statgrid"><thead><tr><th>Joueur</th><th>Points</th><th>Parties</th><th>Victoires</th><th>Dernier</th><th>Moyenne</th><th>Record</th><th>Annonces réussies</th><th>☠ Pirates</th><th>🧜 Sirène</th><th>👻 Zéros</th></tr></thead><tbody>
-    ${S.list.map(s=>`<tr><td>${emoHTML(s.emoji)} ${esc(s.name)}</td><td style="color:var(--brass);font-weight:700">${s.tp}</td><td>${s.games}</td><td>${s.wins}</td><td>${s.last}</td><td>${Math.round(s.pts/s.games)}</td><td>${s.best}</td><td>${s.bids?Math.round(100*s.exact/s.bids):0}%</td><td>${s.pir}</td><td>${s.mer}</td><td>${s.zero}</td></tr>`).join('')}
+    ${S.list.map(s=>`<tr><td>${emoHTML(s.emoji)} ${esc(s.name)}</td><td style="color:var(--brass);font-weight:700">${s.tp}</td><td>${s.games}</td><td>${s.wins}</td><td>${s.last}</td><td>${s.pg?Math.round(s.pts/s.pg):'—'}</td><td>${s.pg?s.best:'—'}</td><td>${s.bids?Math.round(100*s.exact/s.bids):0}%</td><td>${s.pir}</td><td>${s.mer}</td><td>${s.zero}</td></tr>`).join('')}
     </tbody></table></div>`:'<p class="sub">Les stats apparaîtront après la première partie terminée.</p>'}</details></section>`;
   html+=`<section class="panel"><div><h2>Profils enregistrés</h2><p class="sub">Chaque joueur d'une partie est enregistré ici, et vous pouvez aussi en ajouter à la main. Au départ d'une partie, il suffit de le toucher dans « Joueurs connus ».${canWrite?' Touchez l\'emoji pour le changer.':''}</p></div>
     ${canWrite?`<div class="profrow"><button class="emo" data-pick="__new" aria-label="Choisir l'emoji">${emoHTML(ui.newEmoji||'🦜')}</button><input type="text" id="newProf" placeholder="Nom du nouveau pirate" maxlength="20" autocomplete="off" value="${esc(ui.newProfName||'')}"><button class="btn primary" id="newProfGo">+ Ajouter</button></div>${ui.pick==='__new'?emojiPicker('__new'):''}`:''}
@@ -2308,6 +2334,74 @@ function renderPlayers(){
 }
 function syncGamePlayer(n){const p=pById(n.id);if(p){p.name=dispName(n);p.emoji=n.emoji;save()}}
 
+
+/* ===================== Partie jouée hors appli =====================
+   On ne garde que qui a joué, le 1er, le 2e, le 3e et le dernier (points de tournoi +5 +3 +1 −1).
+   Enregistrée dans l'historique comme les autres parties, avec manual:true, sans manches ni scores. */
+const MAN_PL=[[1,'🥇','1er',5],[2,'🥈','2e',3],[3,'🥉','3e',1],[-1,'⚓','Dernier',-1]];
+function manLine(g){const by=v=>g.players.filter(p=>manPlace(g,p.id)===v).map(p=>esc(p.name));const o=g.players.filter(p=>!manPlace(g,p.id)).map(p=>esc(p.name));
+  return MAN_PL.filter(([v])=>by(v).length).map(([v,i])=>`${v===-1?'dernier :':i} ${by(v).join(', ')}`).concat(o.length?[`autres : ${o.join(', ')}`]:[]).join(' · ')}
+function manCardHTML(g){const rk=rankingOf(g);const win=g.players.filter(p=>manPlace(g,p.id)===1);
+  return `<details class="pcard"><summary><b>${esc(fdate(g.date))}</b> <small class="mantag">✍️ saisie manuelle</small> · Vainqueur : <span style="color:var(--brass)">${win.map(pname).join(' & ')||'—'}</span>
+    <div class="sub">${g.players.length} joueurs · ${manLine(g)}</div>
+    ${counted(g)?`<div class="tps" style="margin-top:4px">${tpHTML(g)}</div>`:`<div class="sub" style="color:var(--warn)">Non comptabilisée : ${whyNotCounted(g)}</div>`}</summary>
+    <p class="sub">Partie jouée sans l'appli : seuls les joueurs et le podium ont été notés, pas les manches ni les scores.${g.byName?` Saisie par ${esc(g.byName)}.`:''}</p>
+    ${canWrite&&canManage()?`<div class="row" style="margin-top:8px"><button class="btn" data-manedit="${esc(g.id)}">✏️ Modifier</button><button class="btn danger" data-trash="${esc(g.id)}">Mettre à la corbeille</button></div>`:''}</details>`}
+function manDefault(){const d=new Date();return {id:null,day:localDay(d.toISOString()),players:[],place:{},q:''}}
+function manDayLabel(day){const t=new Date(),y=new Date(Date.now()-DAY);return day===localDay(t.toISOString())?'aujourd’hui':day===localDay(y.toISOString())?'hier':''}
+function manState(){if(!ui.man)ui.man=manDefault();return ui.man}
+function manMissing(m){const out=[];MAN_PL.forEach(([v,,l])=>{if(!m.players.some(p=>m.place[p.id]===v))out.push(l.toLowerCase())});return out}
+function manSameDay(m){return history.filter(h=>!h.deletedAt&&h.id!==m.id&&localDay(h.date)===m.day).map(histNorm)}
+function renderManual(){
+  document.body.classList.remove('tv','many','fit');
+  const m=manState(), can=canWrite&&canManage();
+  let html=header(m.id?'Modifier une partie hors appli':'Partie jouée hors appli','');
+  if(!can){html+=`<section class="panel"><h2>Saisie réservée</h2><p class="sub">Seul celui qui tient la plume peut ajouter une partie jouée hors appli.</p><a class="btn" href="#tournoi">Revenir au tournoi</a></section>`;app.innerHTML=html;bindCommon();return}
+  const sel=new Set(m.players.map(p=>p.id)), q=m.q||'';
+  const pool=profiles.filter(k=>!sel.has(k.id)&&kHit(k,q)).sort((a,b)=>dispName(a).localeCompare(dispName(b),'fr'));
+  const exact=q.trim()&&profiles.some(k=>[k.name,k.nick,...(k.aliases||[])].filter(Boolean).some(n=>nrm(n)===nrm(q)));
+  const n=m.players.length, miss=manMissing(m), lbl=manDayLabel(m.day);
+  const dup=manSameDay(m).filter(g=>{const a=g.players.map(pkey).sort().join('|'),b=m.players.map(pkey).sort().join('|');return n&&a===b});
+  const okN=n>=MIN_P&&n<=MAX_P, ok=okN&&!miss.length;
+  html+=`<section class="panel man">
+    <div><h2>✍️ ${m.id?'Modifier la partie':'Partie jouée hors appli'}</h2><p class="sub">Pour une partie jouée sur papier ou pas terminée dans l'appli : on note qui a joué et le podium. Elle compte au tournoi (1<sup>er</sup> +5, 2<sup>e</sup> +3, 3<sup>e</sup> +1, dernier −1) et dans le nombre de parties de chacun. Pas de manches ni de scores.</p></div>
+    <div class="manstep"><span class="label">1 · Date</span>
+      <div class="row"><input type="date" id="manDay" value="${esc(m.day)}" max="${esc(localDay(new Date().toISOString()))}">${lbl?`<span class="sub" style="margin:0">${lbl}</span>`:''}</div></div>
+    <div class="manstep"><span class="label">2 · Qui a joué ? <b class="mancount">${n}</b></span>
+      ${n?`<div class="chips manchosen">${m.players.map(p=>`<button class="chip on" data-manrm="${esc(p.id)}" aria-label="Retirer ${esc(p.name)}">${emoHTML(p.emoji,p.id)} ${esc(p.name)} <span class="manx">✕</span></button>`).join('')}</div>`:''}
+      <input type="text" id="manQ" placeholder="Chercher un pirate (nom ou surnom)" autocomplete="off" value="${esc(q)}">
+      <div class="chips manpool">${pool.slice(0,q?40:200).map(k=>`<button class="chip" data-manadd="${esc(k.id)}">${emoHTML(k.emoji,k.id)} ${esc(dispName(k))}</button>`).join('')}${q.trim()&&!exact?`<button class="chip" data-mannew="1">+ « ${esc(q.trim())} » (sans profil)</button>`:''}${!pool.length&&!q.trim()?'<span class="sub">Tous les profils sont dans la partie.</span>':''}</div></div>
+    <div class="manstep"><span class="label">3 · Classement</span>
+      ${n?`<div class="manrows">${m.players.map(p=>{const v=m.place[p.id]||0;const pts=v?MAN_PL.find(x=>x[0]===v)[3]:0;
+        return `<div class="manrow${v?' on':''}"><span class="manname">${emoHTML(p.emoji,p.id)} ${esc(p.name)}</span><span class="manpl" role="group" aria-label="Place de ${esc(p.name)}">${MAN_PL.map(([pv,i,l])=>`<button class="${v===pv?'on':''}" data-manpl="${pv}" data-pid="${esc(p.id)}" aria-pressed="${v===pv}" title="${l}">${pv===-1?'Der.':i}</button>`).join('')}</span><b class="manpts ${pts>0?'pos':pts<0?'neg':'zero'}">${pts?fmt(pts):'0'}</b></div>`}).join('')}</div>
+      <p class="sub" style="margin:0">Touchez 🥇 🥈 🥉 ou « Der. » pour chaque place. Les autres joueurs prennent 0.</p>`:'<p class="sub" style="margin:0">Choisissez d’abord les joueurs.</p>'}</div>
+    ${dup.length?`<div class="check warn">⚠️ Une partie avec exactement ces joueurs existe déjà ce jour-là dans l'historique${dup.some(g=>!g.finished)?' (interrompue, elle ne compte pas)':''}. Vérifiez qu'il ne s'agit pas d'un doublon.</div>`:''}
+    ${n&&!okN?`<div class="check warn">Il faut entre ${MIN_P} et ${MAX_P} joueurs pour que la partie compte au tournoi.</div>`:''}
+    <div class="row"><button class="btn primary grow" id="manSave" ${ok?'':'disabled'}>${ok?(m.id?'✅ Enregistrer les modifications':'✅ Enregistrer la partie'):n<MIN_P?`Encore ${MIN_P-n} joueur${MIN_P-n>1?'s':''} minimum`:miss.length?`Il manque : ${miss.join(', ')}`:'Trop de joueurs'}</button></div>
+    <div class="row"><a class="btn ghost" href="#tournoi" id="manCancel">Annuler</a></div>
+  </section>`;
+  app.innerHTML=html; bindCommon();
+  const keep=()=>keepScroll(renderManual);
+  const d=document.getElementById('manDay'); if(d) d.onchange=()=>{if(d.value){m.day=d.value;keep()}};
+  const qi=document.getElementById('manQ'); if(qi){qi.oninput=()=>{m.q=qi.value;const pos=qi.selectionStart;renderManual();const n2=document.getElementById('manQ');if(n2){n2.focus();try{n2.setSelectionRange(pos,pos)}catch(e){}}};
+    qi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const f=app.querySelector('[data-manadd]')||app.querySelector('[data-mannew]');if(f)f.click()}}}
+  const refocus=()=>{const n2=document.getElementById('manQ');if(n2&&m.q===''&&!isDesk())return;if(n2)n2.focus()};
+  app.querySelectorAll('[data-manadd]').forEach(b=>b.onclick=()=>{const k=profiles.find(x=>x.id===b.dataset.manadd);if(!k||m.players.some(p=>p.id===k.id))return;m.players.push({id:k.id,name:dispName(k),emoji:k.emoji||'🏴‍☠️'});m.q='';keep();refocus()});
+  app.querySelectorAll('[data-mannew]').forEach(b=>b.onclick=()=>{const nm=String(m.q||'').trim().slice(0,20);if(!nm)return;const id='x'+Math.abs(hash(nm.toLowerCase())).toString(36);if(m.players.some(p=>p.id===id||nrm(p.name)===nrm(nm)))return;m.players.push({id,name:nm,emoji:'🏴‍☠️'});m.q='';keep();refocus()});
+  app.querySelectorAll('[data-manrm]').forEach(b=>b.onclick=()=>{const id=b.dataset.manrm;m.players=m.players.filter(p=>p.id!==id);delete m.place[id];keep()});
+  app.querySelectorAll('[data-manpl]').forEach(b=>b.onclick=()=>{const v=+b.dataset.manpl,id=b.dataset.pid;
+    if(m.place[id]===v){delete m.place[id]}else{for(const k in m.place)if(m.place[k]===v)delete m.place[k];m.place[id]=v}keep()});
+  const sv=document.getElementById('manSave'); if(sv) sv.onclick=async()=>{if(sv.disabled)return;sv.disabled=true;
+    const old=m.id?history.find(h=>h.id===m.id):null;
+    const place={};m.players.forEach(p=>{if(m.place[p.id])place[p.id]=m.place[p.id]});
+    const rec=Object.assign({},old||{},{id:m.id||('man'+Date.now().toString(36)),date:new Date(m.day+'T21:00:00').toISOString(),manual:true,finished:true,
+      players:m.players.map(p=>({id:p.id,name:p.name,emoji:p.emoji})),place,rounds:[],totals:{},name:old&&old.name||'',v:2});
+    if(!old){rec.createdAt=new Date().toISOString();rec.by=myId||null;rec.byName=myPid()?dispName(profiles.find(k=>k.id===myPid())):(myName||'')}
+    else rec.editedAt=new Date().toISOString();
+    rec.totals=totalsOf(rec);
+    await saveHist(rec);ui.man=null;toast(old?'✏️ Partie hors appli modifiée':'✍️ Partie hors appli ajoutée au tournoi');location.hash='#tournoi'};
+  const cc=document.getElementById('manCancel'); if(cc) cc.onclick=()=>{ui.man=null};
+}
 /* ===================== Export image ===================== */
 function currentGameForExport(){return {players:clone(state.players),rounds:clone(state.rounds),penal:clone(state.penal||{}),stars:clone(state.stars||{}),date:state.startedAt||new Date().toISOString(),finished:isFinished()}}
 async function drawSheet(g){
@@ -2499,6 +2593,7 @@ function render(){
   if(location.hash==='#tournoi') return renderTournoi();
   if(/^#profil/.test(location.hash)) return renderProfile();
   if(location.hash==='#regles') return renderRules();
+  if(location.hash==='#hors-appli') return renderManual();
   if(location.hash==='#parties') return renderParties();
   jrnStop();
   if(noGameHere()) return renderNoGame();
@@ -2522,6 +2617,5 @@ connect();
 setTimeout(()=>{if(!DB)maybeNews()},3000);
 })();
 </script>
-
 
 
