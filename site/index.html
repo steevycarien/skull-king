@@ -266,6 +266,7 @@ body.tv.fit header{padding-top:0}body.tv.fit h1{font-size:3.4em;margin:0;line-he
 .sheet tr.tot td{border-top:2px solid var(--brass);color:var(--brass)}.tvstack .sgrid td.tot{font-weight:800;color:var(--brass)}
 .fitgrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:.8em}
 .fitgrid:has(.sheetmode){grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.fitgrid.wide:not(:has(.sheetmode)){grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
 .sheet th.pn .ecombo{display:none}.sheet th.pn{white-space:normal;word-break:break-word;line-height:1.05;vertical-align:bottom}
 body.tv.fit .panel{background:color-mix(in srgb,var(--deck) 42%,transparent);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}
 body.tv.fit .c1{min-width:0}body.tv.fit .c1 .bids{font-size:1.05em}body.tv.fit .c1 .bids td{padding-block:0}
@@ -1930,8 +1931,12 @@ function sheetHTML(){
 function sheetToggle(){return `<span class="seg sheettg"><button class="${ui.sheet?'':'on'}" data-sheet="0" title="Tableau classement">📊 Classement</button><button class="${ui.sheet?'on':''}" data-sheet="1" title="Comme la feuille papier">📜 Feuille</button></span>`}
 function on0(id,f){const el=document.getElementById(id);if(el)el.onclick=f}
 /* TV : la grille du classement doit tenir dans son panneau (sinon le Total est coupé à droite) */
-function fitSgrid(){const t=document.querySelector('body.fit .fitgrid .c2 .sgrid');if(!t)return;const box=t.parentElement,cs=getComputedStyle(box),avail=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  let f=.86;t.style.setProperty('font-size',f+'em','important');for(let i=0;i<14&&t.offsetWidth>avail+1;i++){f*=.94;t.style.setProperty('font-size',f+'em','important')}}
+function fitSgrid(){const t=document.querySelector('body.fit .fitgrid .c2 .sgrid');if(!t)return;const box=t.parentElement,g=box.closest('.fitgrid');if(g)g.classList.remove('wide');
+  const room=()=>{const cs=getComputedStyle(box);return box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)};let avail=room();
+  let f=.86;t.style.setProperty('font-size',f+'em','important');
+  /* si le Total ne tient pas : la table (à gauche) rétrécit, 45/55 au lieu de 50/50 */
+  if(g&&t.offsetWidth>avail+1){g.classList.add('wide');avail=room()}
+  for(let i=0;i<14&&t.offsetWidth>avail+1;i++){f*=.94;t.style.setProperty('font-size',f+'em','important')}}
 function bindTV(){fitSgrid();{const sel=document.getElementById('tvTable');if(sel)sel.onchange=()=>{if(sel.value!==TID)selectTable(sel.value,true)}}app.querySelectorAll('[data-rot]').forEach(x=>x.onclick=()=>{ui.rot=ui.rot+(+x.dataset.rot);try{localStorage.setItem('skullking-v1-rot',ui.rot)}catch(e){}renderTV()});app.querySelectorAll('[data-c1]').forEach(x=>x.onclick=()=>{ui.c1tab=x.dataset.c1==='table';try{localStorage.setItem('skullking-v1-c1',ui.c1tab?'table':'list')}catch(e){}renderTV()});app.querySelectorAll('[data-sheet]').forEach(x=>x.onclick=()=>{ui.sheet=x.dataset.sheet==='1';try{localStorage.setItem('skullking-v1-sheet',ui.sheet?'1':'0')}catch(e){}renderTV()});const b=document.getElementById('backEntry');if(b)b.onclick=ev=>{ev.preventDefault();location.hash='';render()};bindCommon()}
 
 /* ===================== Historique ===================== */
