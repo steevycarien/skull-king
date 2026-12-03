@@ -1908,7 +1908,7 @@ function renderTV(){
       <section class="panel c2"><div class="row"><h2 class="grow">Livre de bord & classement</h2>${sheetToggle()}</div>${ui.sheet?sheetHTML()+tourLegend()+(done?chartSVG(state):''):`<div class="sgwrap">${grid}</div>${tourLegend()}${done?chartSVG(state):''}`}</section></div>`;
       bindTV(); return;
     }
-    app.innerHTML=`${header(`${N} joueurs · pli à ${tv} pts · 1<sup>re</sup> édition`,`<a class="btn ghost small" href="#" id="backEntry" title="Revenir aux onglets">☰ Menu</a><div class="roundbadge">${fin?'Partie finie':`Manche <b>${r}</b>/10`}</div>`)}
+    app.innerHTML=`${header(`${N} joueurs · pli à ${tv} pts · 1<sup>re</sup> édition`,`<div class="roundbadge">${fin?'Partie finie':`Manche <b>${r}</b>/10`}</div>`)}
       <div class="fitgrid">${col1}
       <section class="panel c2 ${ui.sheet?'sheetmode':''}"><div class="row"><h2 class="grow">Livre de bord & classement</h2>${sheetToggle()}</div>${(ui.sheet?sheetHTML()+tourLegend():grid)+(done?chartSVG(state):'')}</section></div>`;
     bindTV(); return;
