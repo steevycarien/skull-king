@@ -1606,7 +1606,7 @@ function entryHTML(){
   const skIssue=skProblem(d);
   const ready=active.length>=2&&!missB&&!missT&&rest===0&&!skIssue;
   const checking=!editing&&ready&&!!d.check, showPts=editing||checking;
-  const label=ready?(editing?'Enregistrer la correction':checking?`✅ Inscrire au livre de bord${d.last?' et terminer':''}`:`🔎 Voir les points de la manche ${r}`)
+  const label=ready?(editing?'Enregistrer la correction':checking?`✅ Valider la manche${d.last?' et terminer':''}`:`🔎 Voir les points de la manche ${r}`)
     :skIssue?`⚠ ${skIssue}`
     :missB?`Annonces manquantes : ${missB}`
     :rest>0?`Encore ${rest} pli${rest>1?'s':''} à attribuer`
