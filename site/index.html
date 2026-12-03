@@ -578,6 +578,7 @@ body{background-image:radial-gradient(1200px 500px at 50% -200px,#1f3b4a 0%,tran
 .jrnlist li.k-correction{border-color:var(--brass)}.jbadge{font-size:.72rem;font-weight:800;letter-spacing:.05em;background:var(--brass);color:var(--brass-ink);border-radius:999px;padding:1px 7px;vertical-align:middle}
 .jrnlist li.replaced{opacity:.75}.jrnlist li.replaced .jt{text-decoration:line-through;text-decoration-color:var(--bad)}.jrep{color:var(--warn)}
 .newsbox{max-width:480px}.newslist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.newslist li{display:flex;gap:10px;align-items:flex-start}.newsi{font-size:1.5rem;line-height:1}
+.recapp .c1table svg{width:100%;height:auto}.recapbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.recapbar i{display:block;height:100%;background:var(--brass);animation:recapbar linear forwards}@keyframes recapbar{from{width:100%}to{width:0}}.recapb text{pointer-events:none}
 .jrnlink{display:inline-block;margin-top:4px;font-size:.9rem;color:var(--brass)}
 .pendev{white-space:nowrap}
 .penicon.mine::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--good)}
@@ -671,7 +672,7 @@ function normalize(s){
   let draft=null;
   if(s.draft){draft=Array.isArray(s.draft)?{entries:convArr(s.draft,players),last:false,starter:null,absent:{}}:{entries:s.draft.entries||{},last:!!s.draft.last,starter:s.draft.starter||null,absent:s.draft.absent||{},check:!!s.draft.check,bidsOk:!!s.draft.bidsOk,fx:s.draft.fx&&s.draft.fx.k?{k:String(s.draft.fx.k),at:s.draft.fx.at||0,w:String(s.draft.fx.w||'').slice(0,40)}:null}}
   return {v:2,phase:s.phase==='game'?'game':'setup',players,example:false,firstStarter:s.firstStarter||null,rounds,draft,
-    editing:typeof s.editing==='number'?s.editing:null,ended:!!s.ended,gameId:s.gameId||null,startedAt:s.startedAt||null,treasurer:s.treasurer||null,name:String(s.name||'').slice(0,40),pen:s.pen&&s.pen.uid?{uid:String(s.pen.uid),at:s.pen.at||0}:null,stars:s.stars&&typeof s.stars==='object'?s.stars:{},penal:s.penal&&typeof s.penal==='object'?s.penal:{},penDone:!!s.penDone,rev:+s.rev||0,log:Array.isArray(s.log)?s.log.slice(-300):[]};
+    editing:typeof s.editing==='number'?s.editing:null,ended:!!s.ended,gameId:s.gameId||null,startedAt:s.startedAt||null,treasurer:s.treasurer||null,name:String(s.name||'').slice(0,40),pen:s.pen&&s.pen.uid?{uid:String(s.pen.uid),at:s.pen.at||0}:null,stars:s.stars&&typeof s.stars==='object'?s.stars:{},penal:s.penal&&typeof s.penal==='object'?s.penal:{},penDone:!!s.penDone,rev:+s.rev||0,recap:s.recap&&typeof s.recap.r==='number'?{r:s.recap.r,at:+s.recap.at||0}:null,log:Array.isArray(s.log)?s.log.slice(-300):[]};
 }
 function ensureDraft(){
   if(!state.draft) state.draft={entries:{},last:false,starter:null,absent:{}};
@@ -1347,7 +1348,10 @@ function tableSVG(players,starterId,opts){
       ${st?`<circle class="ring" cx="${x}" cy="${y}" r="${sr+(big?9:5)}" fill="${big?'rgba(217,164,65,.25)':'none'}" stroke="#d9a441" stroke-width="${big?6:4}"/>`:''}
       <circle cx="${x}" cy="${y}" r="${sr}" fill="${st?'#3a2a10':'#1d3542'}" stroke="${dl&&big?'#ecdfc4':col(i)}" stroke-width="${big?3.5:2.5}" ${dl&&big?'stroke-dasharray="6 4"':''}/>
       ${(()=>{const ck=cemoKey(pe(p)),g=ck?1:glyphs(pe(p)).length,f=live?sr*(ck?1.5:g>1?Math.max(.5,1.5/g):1.3):(big?30:22)*(ck?1.15:g>1?Math.max(.42,1.25/g):1),w=live?sr*1.3:big?44:34;let eh=emoHTML(pe(p),p.id);if(live&&!opts.still)eh=eh.replace('class="ecombo','class="ecombo alive');return `<foreignObject x="${x-w}" y="${y-w}" width="${2*w}" height="${2*w}" class="semofo"><div xmlns="http://www.w3.org/1999/xhtml" class="semobox" style="font-size:${f.toFixed(1)}px">${eh}</div></foreignObject>`})()}
-      ${opts.bids?(()=>{const v=opts.bids[p.id],br=sr*.5,bx=cx+(rs-sr*.95)*Math.cos(a),by=cy+(rs-sr*.95)*Math.sin(a),C=v==null?['#4b6a78','#ecdfc4']:BIDC[Math.min(6,v)];return `<g class="bidb"><circle cx="${bx}" cy="${by}" r="${br}" fill="${C[0]}" stroke="#0d1b24" stroke-width="3"/><text x="${bx}" y="${by+br*.36}" text-anchor="middle" font-size="${(br*1.05).toFixed(1)}" font-weight="800" style="font-family:Barlow,sans-serif;fill:${C[1]}">${v==null?'?':v}</text></g>`})():''}
+      ${opts.recap&&opts.recap[p.id]?(()=>{const o=opts.recap[p.id],br=sr*.5,d0=rs-sr*.95,bx=cx+d0*Math.cos(a),by=cy+d0*Math.sin(a),d1=d0-br*2.35,px=cx+d1*Math.cos(a),py=cy+d1*Math.sin(a),ok=o.ok,w=br*2.3;
+        return `<g class="recapb"><rect x="${bx-w/2}" y="${by-br*.8}" width="${w}" height="${br*1.6}" rx="${br*.8}" fill="${ok?'#1f5c3a':'#5c1f24'}" stroke="${ok?'#5fd38a':'#ef7b6b'}" stroke-width="3"/><text x="${bx}" y="${by+br*.36}" text-anchor="middle" font-size="${(br*1.0).toFixed(1)}" font-weight="800" style="font-family:Barlow,sans-serif;fill:#fff">${o.t}/${o.b}</text>
+        <text x="${px}" y="${py+br*.4}" text-anchor="middle" font-size="${(br*1.15).toFixed(1)}" font-weight="800" stroke="#0d1b24" stroke-width="4" paint-order="stroke" style="font-family:Barlow,sans-serif;fill:${o.sc>0?'#6fcf97':o.sc<0?'#ef7b6b':'#93a7ad'}">${o.sc>0?'+'+o.sc:o.sc}${o.bz||''}</text></g>`})():''}
+      ${!opts.recap&&opts.bids?(()=>{const v=opts.bids[p.id],br=sr*.5,bx=cx+(rs-sr*.95)*Math.cos(a),by=cy+(rs-sr*.95)*Math.sin(a),C=v==null?['#4b6a78','#ecdfc4']:BIDC[Math.min(6,v)];return `<g class="bidb"><circle cx="${bx}" cy="${by}" r="${br}" fill="${C[0]}" stroke="#0d1b24" stroke-width="3"/><text x="${bx}" y="${by+br*.36}" text-anchor="middle" font-size="${(br*1.05).toFixed(1)}" font-weight="800" style="font-family:Barlow,sans-serif;fill:${C[1]}">${v==null?'?':v}</text></g>`})():''}
       <text x="${tx}" y="${ty+yOff}" text-anchor="${anchor}" font-size="${fs}" font-weight="${st?700:500}" fill="${st?'#d9a441':'#ecdfc4'}">${esc(nm)}</text>
       ${st?`<text x="${tx}" y="${ty+yOff+fs+1}" text-anchor="${anchor}" font-size="${fs-(big?4:2)}" font-weight="700" fill="#d9a441">▶ COMMENCE</text>`:''}
       ${dl&&n>2?`<text x="${tx}" y="${ty+yOff+fs+1}" text-anchor="${anchor}" font-size="${fs-(big?4:2)}" font-weight="${big?700:400}" fill="${big?'#ecdfc4':'#93a7ad'}">🃏 DISTRIBUE</text>`:''}
@@ -1608,7 +1612,7 @@ function entryHTML(){
   const skIssue=skProblem(d);
   const ready=active.length>=2&&!missB&&!missT&&rest===0&&!skIssue;
   const checking=!editing&&ready&&!!d.check, showPts=editing||checking;
-  const label=ready?(editing?'Enregistrer la correction':checking?`✅ Valider la manche${d.last?' et terminer':''}`:`🔎 Voir les points de la manche ${r}`)
+  const label=ready?(editing?'Enregistrer la correction':`✅ Valider la manche${d.last?' et terminer':''}`)
     :skIssue?`⚠ ${skIssue}`
     :missB?`Annonces manquantes : ${missB}`
     :rest>0?`Encore ${rest} pli${rest>1?'s':''} à attribuer`
@@ -1755,14 +1759,14 @@ function bindGame(){
   on0('uncheck',()=>{state.draft.check=false;addLog(`reprend la saisie de la manche ${curRoundNo()}`);save();keepScroll(renderGame)});
   const c=document.getElementById('commit'); if(c) c.onclick=()=>{
     if(c.disabled) return;
-    if(state.editing==null&&!state.draft.check){state.draft.check=true;addLog(`affiche les points de la manche ${curRoundNo()} pour vérification`);save();keepScroll(renderGame);return}
+    if(Date.now()-(ui.lastCommit||0)<1500) return; ui.lastCommit=Date.now();
     const jb=clone(state),wasEdit=state.editing!=null,jr=wasEdit?state.editing+1:state.rounds.length+1;
     const d=state.draft, entries={};
     state.players.forEach(p=>{if(playing(p.id)){const e=d.entries[p.id];entries[p.id]={bid:e.bid,tricks:e.tricks,pirates:e.pirates||0,mermaid:!!e.mermaid};if(hasSK(e))entries[p.id].sk=true}});
     const before=state.rounds.length;
     const resume=state.players.filter(p=>entries[p.id]).map(p=>`${p.name} ${entries[p.id].tricks}/${entries[p.id].bid}`).join(', ');
     if(state.editing!=null){addLog(`corrige la manche ${state.editing+1} (${resume})`);state.rounds[state.editing].entries=entries;state.editing=null}
-    else{addLog(`valide la manche ${before+1} (${resume})${d.last?' · dernier tour':''}`);state.rounds.push({entries,tv:trickValueNow(),starter:starterNow(),cards:cardsNow()}); if(d.last) state.ended=true}
+    else{addLog(`valide la manche ${before+1} (${resume})${d.last?' · dernier tour':''}`);state.rounds.push({entries,tv:trickValueNow(),starter:starterNow(),cards:cardsNow()}); if(d.last) state.ended=true; state.recap={r:before,at:Date.now()}}
     state.draft=null; ensureDraft(); ui.showBonus={};
     const fin=isFinished();
     if(fin) archive(true);
@@ -1856,6 +1860,18 @@ function tvArrivals(){
   if(fresh.length) setTimeout(()=>{if(location.hash==='#tv'&&state.phase!=='game')render()},Math.max(...fresh.map(p=>tvArr.seen[p.id]-now))+1200);
   return named;
 }
+/* récap de manche sur la TV : 10 s après chaque validation, affichage table avec plis/annonce et points */
+const RECAP_MS=10000;let tvRecap={key:null,until:0,timer:null};
+function recapActive(){const rc=state.recap;if(!rc||state.phase!=='game'||rc.r!==state.rounds.length-1||!state.rounds[rc.r])return false;
+  const key=(state.gameId||TID)+':'+rc.r+':'+rc.at;
+  if(tvRecap.key!==key){tvRecap.key=key;tvRecap.until=Math.abs(Date.now()-rc.at)<60000?Date.now()+RECAP_MS:0;clearTimeout(tvRecap.timer);if(tvRecap.until)tvRecap.timer=setTimeout(()=>{if(isTV())renderTV()},RECAP_MS+50)}
+  return Date.now()<tvRecap.until}
+function recapHTML(){const k=state.recap.r,rd=state.rounds[k],n=rno(rd,k),act=state.players.filter(p=>rd.entries[p.id]);
+  const rc={};act.forEach(p=>{const e=rd.entries[p.id],sc=score(n,e,rd.tv);rc[p.id]={t:e.tricks,b:e.bid,sc,ok:e.tricks===e.bid,bz:e.tricks===e.bid&&hasSK(e)?' 💀':e.tricks===e.bid&&e.mermaid?' 🧜‍♀️':''}});
+  const left=Math.max(1,Math.ceil((tvRecap.until-Date.now())/1000));
+  return `<section class="panel c1 recapp"><div class="row"><h2 class="grow">Manche ${n} · résultats</h2></div><div class="recapbar"><i style="animation-duration:${left}s"></i></div>
+    <div class="tvsum">Plis gagnés / annoncés, et points de la manche (<span class="pos">+ en vert</span>, <span class="neg">− en rouge</span>).</div>
+    <div class="c1table">${tableSVG(act,rd.starter||null,{rot:ui.rot,big:true,live:true,still:true,treas:state.treasurer,recap:rc})}</div></section>`}
 function renderTV(){
   document.body.classList.add('tv'); document.body.classList.toggle('many',state.players.length>10);
   const back=(canWrite?`<a class="btn ghost" href="#" id="backEntry">Revenir à la saisie</a>`:'')+`<a class="btn ghost" href="#historique">Historique</a><a class="btn ghost" href="#joueurs">Joueurs</a>`;
@@ -1872,7 +1888,7 @@ function renderTV(){
     const N=state.players.length, fs=Math.max(11,Math.min(innerHeight*.021,(innerHeight-150)/(N+4)/2.3,innerWidth/80));
     if(fit)document.body.style.setProperty('--fs',fs+'px');else document.body.style.removeProperty('--fs');
     const dl=prevBefore(st);
-    const col1=fin?winnerHTML():(()=>{const act=state.players.filter(p=>playing(p.id)), bidSum=act.reduce((a,p)=>a+(d.entries[p.id].bid||0),0), c=cardsNow(), pile=DECK-c*act.length;
+    const col1=recapActive()?recapHTML():fin?winnerHTML():(()=>{const act=state.players.filter(p=>playing(p.id)), bidSum=act.reduce((a,p)=>a+(d.entries[p.id].bid||0),0), c=cardsNow(), pile=DECK-c*act.length;
       const chk=!!d.check&&state.editing==null&&act.reduce((a,p)=>a+(d.entries[p.id].tricks||0),0)===c&&!skProblem(d);
       return `<section class="panel c1"><div class="row"><h2 class="grow">Manche ${r} · ${c} carte${c>1?'s':''}</h2>${d.last?'<span class="startpill">🏁 Dernière</span>':''}${chk?'':`<span class="seg sheettg"><button class="${ui.c1tab?'':'on'}" data-c1="list">📋 Liste</button><button class="${ui.c1tab?'on':''}" data-c1="table">🪑 Table</button></span>`}</div>
       <div class="tvsum">Plis demandés : <b>${bidSum}</b> pour ${c}${!bidsSettled(bidSum,act.reduce((a,p)=>a+(d.entries[p.id].tricks||0),0))?'':bidSum===c?' · pile poil !':bidSum<c?` · ça va chuter <span class="lol">😂</span>`:` · ${bidSum-c} de plus, ça va se battre`}${chk?'<br><span class="tvcheck">🔎 Vérifiez vos points avant inscription</span>':''}<br>🂠 Pioche : <b>${pile}</b> carte${pile>1?'s':''} non distribuée${pile>1?'s':''} (sur ${DECK})</div>
