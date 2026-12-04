@@ -900,7 +900,7 @@ async function connect(){
   histCol.onSnapshot(q=>{history=q.docs.map(d=>clone(d.data())); histRemote=true; purgeOld(); if(['#historique','#joueurs','#tournoi'].includes(location.hash)||/^#profil/.test(location.hash)) softRender()},()=>{});
   profCol.onSnapshot(q=>{profiles=q.docs.map(d=>clone(d.data())); profRemote=true; ensureXlProfiles(q); migrateEmo(q); maybeWho(); if(location.hash==='#joueurs'||location.hash==='#tournoi'||/^#profil/.test(location.hash)||state.phase==='setup'||ui.adding) softRender()},()=>{});
   devCol=db.collection('devices');devCol.onSnapshot(q=>{devices={};q.docs.forEach(d=>{devices[d.id]=clone(d.data())});devLoaded=true;capSync();devSync();maybeWho();setTimeout(maybeNews,1200);if(['#parties','#joueurs'].includes(location.hash)||/^#profil/.test(location.hash))softRender();else paintPen()},()=>{devLoaded=true});
-  tickCol=db.collection('tickets');tickCol.onSnapshot(q=>{tickets=q.docs.map(d=>clone(d.data()));sigNotify();paintFoot();const b=document.querySelectorAll('.tkbadge');if(location.hash==='#joueurs'||b.length||amOwner)softRender()},()=>{});
+  tickCol=db.collection('tickets');subTickets();
   attachTable();
 }
 let DB=null, tables=[], tablesRemote=false, unsubGame=null, unsubPen=null;
@@ -2028,6 +2028,11 @@ function renderHistory(){
 }
 
 /* ===================== Qui êtes-vous ? : appareil ↔ profil joueur ===================== */
+/* v3.2 : la lecture des signalements est relancée quand l'appareil devient capitaine ; un refus de la base est affiché au lieu d'être tu */
+let tickUnsub=null, tickErr=null;
+function subTickets(){if(!tickCol)return;if(tickUnsub){try{tickUnsub()}catch(e){}tickUnsub=null}tickErr=null;
+  tickUnsub=tickCol.onSnapshot(q=>{tickErr=null;tickets=q.docs.map(d=>clone(d.data()));sigNotify();paintFoot();const b=document.querySelectorAll('.tkbadge');if(location.hash==='#joueurs'||location.hash==='#signalements'||b.length||amOwner)softRender()},
+    e=>{tickErr=(e&&e.code)||'erreur';if(location.hash==='#signalements')softRender()})}
 let devices={}, devLoaded=false, devCol=null, tickets=[], tickCol=null, whoShown=false, who={q:'',mode:'search',name:'',emoji:'🦜',custom:false,desc:'',pick:false,busy:false};
 function capPids(){const s=new Set();Object.values(devices).forEach(d=>{if(d&&d.cap&&d.pid)s.add(d.pid)});return s}
 function capTag(pid,big){return capPids().has(pid)?` <span class="captag${big?' big':''}" title="Capitaine">⚓${big?' capitaine':''}</span>`:''}
@@ -2134,12 +2139,13 @@ function sigWhen(iso){try{return new Date(iso).toLocaleString('fr-FR',{weekday:'
 function renderSignals(){
   document.body.classList.remove('tv','many');
   let html=header('Signalements','');
-  if(!amOwner){html+=`<section class="panel"><h2>📣 Signalements</h2><p class="sub">Seul le capitaine voit les signalements reçus. Pour en envoyer un, utilisez le bouton en bas de page.</p>${canSig()?'<button class="btn primary" id="sigNew">📣 Signaler un bug ou une idée</button>':''}</section>`;app.innerHTML=html;const n=document.getElementById('sigNew');if(n)n.onclick=()=>openSig();bindCommon();return}
+  if(!amOwner){html+=`<section class="panel"><h2>📣 Signalements</h2><p class="sub">Seul le capitaine voit les signalements reçus. Pour en envoyer un, utilisez le bouton en bas de page.</p><p class="sub">⚓ Vous êtes le capitaine ? Cet appareil n'est pas encore reconnu comme capitaine : onglet <a href="#joueurs">Joueurs</a> → bouton « Capitaine », tapez votre code (une fois par appareil et par navigateur).</p>${canSig()?'<button class="btn primary" id="sigNew">📣 Signaler un bug ou une idée</button>':''}</section>`;app.innerHTML=html;const n=document.getElementById('sigNew');if(n)n.onclick=()=>openSig();bindCommon();return}
   const f=ui.sigF||'all',st=ui.sigS||'open',all=tickets.filter(isSig).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   const list=all.filter(t=>(f==='all'||t.kind===f)&&(st==='done'?t.status==='done':t.status!=='done'));
   const cnt=k=>all.filter(t=>t.kind===k&&t.status!=='done').length;
   html+=`<section class="panel"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">📣 Signalements reçus</h2><p class="sub" style="margin:2px 0 0">Visibles par le capitaine seulement. ${sigOpen().length} à traiter.</p></div><button class="btn small" id="sigNew">＋ Nouveau</button></div>
     <div class="sigfilt">${[['all','Tous']].concat(Object.entries(SIG_KINDS).map(([k,[i,t]])=>[k,`${i} ${t}${cnt(k)?` (${cnt(k)})`:''}`])).map(([k,l])=>`<button data-sigf="${k}" class="${f===k?'on':''}">${esc(l)}</button>`).join('')}</div>
+    ${tickErr?`<p class="sub" style="color:var(--warn)">⚠ Le carnet partagé refuse de lire les signalements sur cet appareil (${esc(tickErr)}). Vérifiez dans la console Firebase que la règle « tickets » est publiée et que cet appareil est bien enregistré comme capitaine, puis rechargez la page. <button class="btn small" id="sigRetry">↻ Réessayer</button></p>`:''}
     <div class="sigfilt">${[['open','À traiter'],['done','Traités']].map(([k,l])=>`<button data-sigs="${k}" class="${st===k?'on':''}">${l}</button>`).join('')}</div>
     ${list.length?list.map(t=>{const [i,tt]=SIG_KINDS[t.kind],p=t.pid&&profiles.find(x=>x.id===t.pid),g=t.game;
       return `<div class="sigcard ${t.status==='done'?'done':''}"><div class="row" style="gap:8px;align-items:center"><span class="sigpill ${t.kind}">${i} ${esc(tt)}</span><b>${p?emoHTML(pe(p))+' '+esc(dispName(p)):esc((t.emoji?t.emoji+' ':'')+(t.name||'Anonyme'))}</b></div>
@@ -2148,6 +2154,7 @@ function renderSignals(){
       <div class="row">${t.status==='done'?`<button class="btn small ghost" data-sigre="${esc(t.id)}">↩ Rouvrir</button>`:`<button class="btn small" data-sigdone="${esc(t.id)}">✅ Traité</button>`}${g&&g.tid?`<button class="btn small ghost" data-sigtab="${esc(g.tid)}">Ouvrir la partie</button>`:''}</div></div>`}).join(''):`<p class="sub">${st==='done'?'Aucun signalement traité ici.':'Rien à traiter. Bon vent ! ⛵'}</p>`}
   </section>`;
   app.innerHTML=html;
+  {const r=document.getElementById('sigRetry');if(r)r.onclick=()=>{subTickets();toast('↻ Nouvelle lecture des signalements')}}
   const n=document.getElementById('sigNew');if(n)n.onclick=()=>openSig();
   app.querySelectorAll('[data-sigf]').forEach(b=>b.onclick=()=>{ui.sigF=b.dataset.sigf;keepScroll(renderSignals)});
   app.querySelectorAll('[data-sigs]').forEach(b=>b.onclick=()=>{ui.sigS=b.dataset.sigs;keepScroll(renderSignals)});
@@ -2398,7 +2405,7 @@ function renderPlayers(){
   {const sb=document.getElementById('statsBox');if(sb)sb.ontoggle=()=>{ui.statsOpen=sb.open}}
   {const wo=document.getElementById('whoOpen');if(wo)wo.onclick=()=>{who.mode='search';who.q='';openWho()}}
   {const $=id=>document.getElementById(id);if($('capOpen'))$('capOpen').onclick=()=>{ui.capOpen=true;keepScroll(renderPlayers);setTimeout(()=>{const c=$('capCode');if(c)c.focus()},50)};if($('capNo'))$('capNo').onclick=()=>{ui.capOpen=false;keepScroll(renderPlayers)};
-   const go=async()=>{const v=($('capCode').value||'').trim();if(!v)return;let ok=false;try{ok=await userApi.becomeCaptain(v)}catch(e){}if(ok){amOwner=true;capSync();ui.capOpen=false;toast('⚓ Vous êtes capitaine');softRender()}else{toast('Code incorrect');$('capCode').select()}};
+   const go=async()=>{const v=($('capCode').value||'').trim();if(!v)return;let ok=false,refused=false;try{ok=await userApi.becomeCaptain(v)}catch(e){refused=!!(e&&e.code)}if(refused){toast('⚠ Code reconnu, mais la base refuse l’enregistrement : vérifiez la règle « captains » dans la console Firebase');return}if(ok){amOwner=true;capSync();subTickets();ui.capOpen=false;toast('⚓ Vous êtes capitaine');softRender()}else{toast('Code incorrect');$('capCode').select()}};
    if($('capGo'))$('capGo').onclick=go;if($('capCode'))$('capCode').onkeydown=e=>{if(e.key==='Enter')go()}}
   app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ui.pick=ui.pick===b.dataset.pick?null:b.dataset.pick;keepScroll(renderPlayers)});
   app.querySelectorAll('[data-tdone]').forEach(b=>b.onclick=async()=>{const t=tickets.find(x=>x.id===b.dataset.tdone);if(!t)return;const n=Object.assign({},t,{status:'done',doneAt:new Date().toISOString()});tickets=tickets.map(x=>x.id===t.id?n:x);try{if(tickCol)await tickCol.doc(t.id).set(n)}catch(e){}keepScroll(renderPlayers)});

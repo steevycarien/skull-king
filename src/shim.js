@@ -101,7 +101,8 @@ async function registerCaptain(fs, uid, code) {
   if (!code || !cfg.captainCodeSha256 || (await sha256(code)) !== cfg.captainCodeSha256) return false;
   lsSet(LS_CAPT, cfg.captainCodeSha256);
   // Les règles Firestore vérifient le code : seul un vrai capitaine peut créer ce document.
-  try { await setDoc(doc(fs, `captains/${uid}`), { code, at: Date.now() }); } catch (e) { console.warn('[Skull King] capitaine non enregistré', e && e.code); return false; }
+  // Code bon mais écriture refusée (règle « captains » non publiée ou code différent dans la console) : on le signale à l'appli.
+  try { await setDoc(doc(fs, `captains/${uid}`), { code, at: Date.now() }); } catch (e) { console.warn('[Skull King] capitaine non enregistré', e && e.code); throw wrapErr(e); }
   return true;
 }
 async function checkCaptain(fs, uid) {
@@ -109,7 +110,7 @@ async function checkCaptain(fs, uid) {
     const p = new URLSearchParams(location.search);
     const code = p.get('capitaine');
     if (code && cfg.captainCodeSha256) {
-      await registerCaptain(fs, uid, code);
+      try { await registerCaptain(fs, uid, code); } catch (e) {}
       p.delete('capitaine');
       const q = p.toString();
       history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
