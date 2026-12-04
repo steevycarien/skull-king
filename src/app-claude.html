@@ -254,8 +254,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #entryTop{scroll-margin-top:64px}
 .actions .row{gap:8px}
 .actions .btn{padding:8px 12px;font-size:.92rem}
-.actions{display:flex;flex-direction:column;gap:10px;scroll-margin-top:64px}
-@media (max-width:520px){.actions .lg{display:none}.actions .row{gap:6px;flex-wrap:nowrap}.actions .btn{padding:6px 9px;font-size:.82rem;white-space:nowrap}.mhead{flex-wrap:nowrap;gap:8px}.mhead h2{font-size:1.3rem;white-space:nowrap}.mhead .lastToggle{font-size:.78rem;padding:3px 8px}}
+.actions{display:flex;flex-direction:column;gap:10px;scroll-margin-top:64px;min-width:0}
+html,body{overflow-x:clip}
+@media (max-width:520px){.actions .lg{display:none}.actions .row{gap:6px;flex-wrap:wrap}.actions .editsel{max-width:100%;min-width:0}.actions .btn{padding:6px 9px;font-size:.82rem;white-space:nowrap}.mhead{flex-wrap:nowrap;gap:8px}.mhead h2{font-size:1.3rem;white-space:nowrap}.mhead .lastToggle{font-size:.78rem;padding:3px 8px}}
 a.btn{text-decoration:none;display:inline-block;color:var(--ink)}
 
 /* ---- Vue écran TV ---- */
@@ -946,19 +947,17 @@ function attachTable(){
 function clone(x){return JSON.parse(JSON.stringify(x))}
 /* Nouveautés : fenêtre à l'ouverture, une fois par appareil et par profil de joueur, pour chaque version.
    Pour une nouvelle version : changer APP_VERSION, APP_DATE et le texte de APP_NEWS. */
-const APP_VERSION='3.5',APP_DATE='4 décembre 2026';
-/* Journal des versions (le plus récent en premier). Pour une nouvelle version : ajouter une entrée en tête,
-   avec APP_VERSION / APP_DATE à jour. La fenêtre Nouveautés montre l'entrée en tête. */
+const APP_VERSION='3.2',APP_DATE='4 décembre 2026';
+/* Journal des versions (le plus récent en premier). Une version = une mise en ligne sur le site public (Steevy, 04/12) :
+   tant que la version en tête n'est pas déployée, on AJOUTE les nouveautés à cette entrée au lieu d'en créer une nouvelle. La fenêtre Nouveautés montre l'entrée en tête. */
 const APP_LOG=[
- {v:'3.5',d:'4 décembre 2026',items:[
-  ['📺','La télé au nord de la table','Chaque table ronde montre la télé vue de dessus, en haut : on tourne la table pour qu\'elle ressemble à la salle.'],
-  ['📜','Journal des versions','En bas de chaque page, « Journal des versions » montre toutes les versions de l\'appli et ce qu\'elles ont apporté.']]},
- {v:'3.4',d:'4 décembre 2026',items:[
-  ['🔄','Tourner la table à deux doigts','Sur la table de « L\'équipage » : un doigt déplace un joueur, deux doigts font tourner la table (boutons ⟲ ⟳ sur ordinateur). Tous les écrans qui affichent cette table, lecteurs et TV, prennent la même orientation. La TV peut encore ajuster son affichage avec ses flèches.']]},
- {v:'3.3',d:'4 décembre 2026',items:[
-  ['📺','Scores sur la TV : 20 s, réglable','Après « Valider la manche », la TV montre les résultats pendant 20 s au lieu de 10 s. Le temps se règle dans l\'onglet Saisie, sous le bouton Valider (de 5 à 60 s).'],
-  ['🎯','Plis en fraction autour de la table','Dès que les plis gagnés sont saisis, la table de la TV affiche pour chacun plis/annonce (ex. 1/2) : contour vert si c\'est pile, rouge si c\'est dépassé.']]},
  {v:'3.2',d:'4 décembre 2026',items:[
+  ['🔄','Tourner la table à deux doigts','Sur la table de « L\'équipage » : un doigt déplace un joueur, deux doigts font tourner la table (boutons ⟲ ⟳ sur ordinateur). Tous les écrans qui affichent cette table, lecteurs et TV, prennent la même orientation. La TV peut encore ajuster son affichage avec ses flèches.'],
+  ['📺','La télé au nord de la table','Chaque table ronde montre la télé vue de dessus, en haut : on tourne la table pour qu\'elle ressemble à la salle.'],
+  ['📜','Journal des versions','En bas de chaque page, « Journal des versions » montre toutes les versions de l\'appli et ce qu\'elles ont apporté.'],
+  ['📱','Saisie à la bonne largeur sur téléphone','La page Saisie ne dépasse plus à droite : les boutons du haut (Exporter, Terminer, Annuler, Corriger une manche) passent sur deux lignes au lieu de pousser la page.'],
+  ['📺','Scores sur la TV : 20 s, réglable','Après « Valider la manche », la TV montre les résultats pendant 20 s au lieu de 10 s. Le temps se règle dans l\'onglet Saisie, sous le bouton Valider (de 5 à 60 s).'],
+  ['🎯','Plis en fraction autour de la table','Dès que les plis gagnés sont saisis, la table de la TV affiche pour chacun plis/annonce (ex. 1/2) : contour vert si c\'est pile, rouge si c\'est dépassé.'],
   ['📺','TV plus fluide','Chaque appui sur le téléphone part directement vers la base au lieu de la relire d\'abord (la relecture de sécurité reste faite après une veille, un changement d\'onglet ou une coupure). La TV ne recopie plus toutes les tables ouvertes à chaque appui, et ne redessine plus l\'écran quand rien n\'a changé.']]},
  {v:'3.1',d:'3 décembre 2026',items:[
   ['✍️','Parties jouées hors appli','Onglet Tournoi → « Ajouter une partie jouée hors appli » : on note la date, qui a joué, le 1er, le 2e, le 3e et le dernier. La partie compte au tournoi (+5, +3, +1, −1) et dans le nombre de parties de chacun, sans manches ni scores.'],
@@ -2801,5 +2800,7 @@ connect();
 setTimeout(()=>{if(!DB)maybeNews()},3000);
 })();
 </script>
+
+
 
 
