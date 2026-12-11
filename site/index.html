@@ -741,7 +741,7 @@ function penIdleCheck(){if(!PEN_AUTO_RELEASE)return;if(!penOn()||!pen||!pen.uid)
   addLog(`plume de @@${who}@@ libérée automatiquement après 30 min sans saisie`);save(true);penSet({uid:null,at:t,beat:0,req:null,lost:{uid:who,pid:penPidOf(pen)||null,at:t}});if(who===myId||(myPid()&&penPidOf({uid:who,pid:pen&&pen.lost&&pen.lost.pid})===myPid())){ui.penLost=true;render()}}
 function penOn(){return !!(penRef&&myId&&canWrite)}
 function iHold(){return !penOn()||(!!pen&&pen.uid===myId)}
-function penNoGame(){return !penHolder()&&location.hash!==''&&TID==='current'&&state.phase!=='game'&&(state.example||!state.players.length)}
+function penNoGame(){if(noGameHere())return true;return !penHolder()&&location.hash!==''&&TID==='current'&&state.phase!=='game'&&(state.example||!state.players.length)}
 function penHolder(){return pen&&pen.uid?pen.uid:null}
 /* v142 : la plume appartient à un APPAREIL (pen.uid). pid / dn ne servent qu'à l'affichage et à proposer
    le déplacement quand le même joueur ouvre la partie sur un autre appareil. */
@@ -1473,7 +1473,7 @@ function bindSeats(fn){app.querySelectorAll('.roundtable.pick [data-seat]').forE
 function emojiPicker(target){return `<div class="picker">${EMOJIS.map(e=>`<button data-emo="${esc(e)}" data-for="${esc(target)}" class="${!cemoKey(e)&&glyphs(e).length>1?'wide':''}" title="${cemoKey(e)?esc(CEMO[cemoKey(e)].t):''}">${emoHTML(e)}</button>`).join('')}</div>`}
 /* le trésorier = celui qui tient la plume (profil lié à l'appareil) */
 function myPlayer(){const pid=myPid();return pid?state.players.find(p=>p.id===pid||pkey(p)===pid):null}
-function autoTreasSetup(){if(!canWrite||!iHold()||state.phase!=='setup'||state.treasurer)return false;const k=myProfile();if(!k)return false;const tag=(TID||'')+'|'+(state.gameId||'')+'|'+k.id;if(ui.treasAuto===tag)return false;ui.treasAuto=tag;
+function autoTreasSetup(){if(!canWrite||!iHold()||state.phase!=='setup'||state.treasurer||noGameHere())return false;const k=myProfile();if(!k)return false;const tag=(TID||'')+'|'+(state.gameId||'')+'|'+k.id;if(ui.treasAuto===tag)return false;ui.treasAuto=tag;
   let me=myPlayer();if(!me){if(state.example){state.players=[];state.example=false}me={id:k.id,name:dispName(k),emoji:k.emoji};state.players.push(me)}
   state.treasurer=me.id;treasLast();save();setTimeout(()=>toast(`💰 ${me.name} est le trésorier : il tient la plume`),300);return true}
 function autoTreasGame(){if(!canWrite||!iHold()||state.phase!=='game'||isFinished())return;const me=myPlayer();if(!me||state.treasurer===me.id)return;
@@ -1650,7 +1650,7 @@ async function closeGame(){
   const t=TID; state.ended=true; await archive(true); addLog('clôt la partie et la range dans l\'historique');
   if(t!=='current'&&DB){clearTimeout(timer);dirty=false;if(unsubGame){try{unsubGame()}catch(e){}unsubGame=null}try{await DB.doc(gamePath(t)).delete();await DB.doc(penPath(t)).delete()}catch(e){}tables=tables.filter(x=>x.id!==t);try{localStorage.removeItem(SKEY(t))}catch(e){}
     TID='current';saveJSON(KEY+'-table','current');state=normalize(loadJSON(SKEY()))||freshSetup();const known=tables.find(x=>x.id==='current');if(known){const n=normalize(clone(known.data));if(n)state=n}attachTable()}
-  else{state=Object.assign(freshSetup(),{log:[],name:''});save()}
+  else{state=Object.assign(freshSetup(),{log:[],name:''});save();if(DB){try{await DB.doc(penPath('current')).delete()}catch(e){}}pen=null}
   ui.confirmClose=false;toast('🏁 Partie rangée dans l\'historique');location.hash='#historique';render();window.scrollTo(0,0)}
 let didEntryScroll=false;try{history.scrollRestoration='manual'}catch(e){}
 function renderGame(){
@@ -2783,7 +2783,7 @@ function openPage(k,pages){
   ov.addEventListener('click',e=>{if(e.target===ov)ov.remove()});draw();document.body.appendChild(ov);
 }
 /* aucune partie sur la table suivie par cet appareil : ni saisie ni TV, on renvoie vers l'onglet Parties (seul endroit où l'on crée une partie) */
-function noGameHere(){return !!DB&&gameSeen&&state.phase!=='game'&&!state.players.length&&!String(state.name||'').trim()&&!penHolder()}
+function noGameHere(){return !!DB&&gameSeen&&state.phase!=='game'&&!state.players.length&&!String(state.name||'').trim()}
 function renderNoGame(){document.body.classList.remove('fit','many');document.body.classList.toggle('tv',location.hash==='#tv');
   app.innerHTML=`${header(location.hash==='#tv'?'Écran TV':'Saisie','')}<section class="panel nogame"><h2>🏴‍☠️ Aucune partie en cours</h2>
     <p class="sub">${location.hash==='#tv'?'L\'écran TV s\'affichera dès qu\'une partie sera lancée sur cette table.':'Pour saisir des scores, lancez d\'abord une partie.'} Les parties se créent dans l'onglet <b>Parties</b>, où se trouve aussi la liste des parties ouvertes.</p>
