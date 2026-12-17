@@ -499,7 +499,7 @@ body.tv .roundtable{max-width:none;max-height:40vh}
 .stsel{font:inherit;font-weight:700;color:var(--brass);background:var(--sea);border:1px solid var(--line);border-radius:8px;padding:2px 6px;max-width:60vw}
 .recapset{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.85rem;color:var(--muted)}.recapset .mstep{width:118px;flex:none}.recapset output{font-size:1rem;color:var(--ink)}
 .fxbox{display:flex;flex-direction:column;gap:10px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px}
-.startag{display:inline-block;margin-left:.3em;font-size:.95em;font-weight:800;color:#f2c94c;vertical-align:middle;white-space:nowrap}.pentag{display:inline-block;margin-left:.3em;font-size:.7em;font-weight:800;color:var(--bad);white-space:nowrap;vertical-align:middle}
+.startag{display:inline-block;margin-left:.3em;font-size:.95em;font-weight:800;color:#f2c94c;vertical-align:middle;white-space:nowrap}.pentag{display:inline-block;margin-left:.3em;font-size:.7em;font-weight:800;color:var(--bad);white-space:nowrap;vertical-align:middle}.penline{margin:8px auto 2px;padding:6px 10px;border:1px solid rgba(239,123,107,.45);border-radius:10px;background:rgba(239,123,107,.08);text-align:center;line-height:1.5}.penline b{color:var(--bad);white-space:nowrap}.penline .pl{white-space:nowrap}.podium .ppen{font-size:.85em;font-weight:800;color:var(--bad);white-space:nowrap}td.pencol,th.pencol{color:var(--bad);font-weight:800;text-align:center}tr.pensum td{color:var(--bad);font-weight:800}
 .roundtable.drag{touch-action:none;user-select:none}.roundtable.rotating .seat{transition:none}.roundtable.rotating{cursor:grabbing}.roundtable.drag .seat{cursor:grab}.roundtable .seat.dragging{cursor:grabbing;opacity:.85}.roundtable .seat.droptgt circle{stroke:#f2c94c;stroke-width:5}
 .askcard{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;width:min(440px,calc(100vw - 32px));box-sizing:border-box;display:flex;flex-direction:column;gap:8px;background:var(--deck);border:2px solid var(--brass);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:askin .35s ease-out}
 .askcard .row{gap:8px}@keyframes askin{from{opacity:0;transform:translate(-50%,30px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -1181,6 +1181,9 @@ function starsOf(g,id){return ((g||state).stars||{})[id]||0}
 function anyStars(g){g=g||state;return Object.values(g.stars||{}).some(n=>n>0)}
 function penPending(){return isFinished()&&anyStars()&&!state.penDone}
 function starTag(id,g){g=g||state;const n=starsOf(g,id),pe=(g.penal||{})[id];return (n?`<span class="startag" title="${n} étoile${n>1?'s':''} : pénalité potentielle de −${n*STAR_PTS} pts">${n>3?'💩×'+n:'💩'.repeat(n)}</span>`:'')+(pe?`<span class="pentag" title="Sentence appliquée">⚖️−${pe}</span>`:'')}
+function penOf(g,id){return +((g||state).penal||{})[id]||0}
+function anyPen(g){g=g||state;return Object.values(g.penal||{}).some(v=>+v>0)}
+function penLineHTML(g){g=g||state;const P=g.players.filter(p=>penOf(g,p.id));if(!P.length)return anyStars(g)&&g.penDone?'<div class="penline">⚖️ Sentence du tribunal : tout le monde est gracié</div>':'';return `<div class="penline">⚖️ Sentence du tribunal, déjà déduite des totaux : ${P.map(p=>`<span class="pl">${pname(p)} <b>−${penOf(g,p.id)}</b></span>`).join(' · ')}</div>`}
 function rankingOf(g){
   const t=totalsOf(g), last=g.rounds[g.rounds.length-1];
   return g.players.map((p,i)=>({p,i,t:t[p.id],d:last?score(rno(last,g.rounds.length-1),last.entries[p.id],last.tv):null})).sort((a,b)=>b.t-a.t);
@@ -1599,7 +1602,7 @@ function boardHTML(g){
   g=g||state; const order=rankingOf(g), done=g.rounds.length, pop=popNext, mv=rankMoves(g); popNext=false;
   return `<ol class="board">${order.map((o,k)=>{const rank=k>0&&o.t===order[k-1].t?'':(k+1);
     return `<li data-pid="${esc(o.p.id)}" class="${o.t===order[0].t&&done?'first':''}"><span class="rank">${rank}</span><span class="dot" style="background:${col(o.i)}"></span>
-      <span class="pname">${pname(o.p)} ${tourTag(o.p)} ${mvHTML(mv[o.p.id]||0)}</span><span class="delta tab ${o.d==null?'zero':cls(o.d)}">${done&&o.d!=null?fmt(o.d):''}</span><span class="total tab ${pop?'pop':''}">${o.t}</span></li>`}).join('')}</ol>${tourLegend()}`;
+      <span class="pname">${pname(o.p)} ${tourTag(o.p)} ${mvHTML(mv[o.p.id]||0)}</span>${penOf(g,o.p.id)?`<span class="delta tab neg" title="Pénalité du tribunal déduite du total">⚖️−${penOf(g,o.p.id)}</span>`:`<span class="delta tab ${o.d==null?'zero':cls(o.d)}">${done&&o.d!=null?fmt(o.d):''}</span>`}<span class="total tab ${pop?'pop':''}">${o.t}</span></li>`}).join('')}</ol>${tourLegend()}`;
 }
 function tribunalHTML(){
   const P=state.players.filter(p=>starsOf(state,p.id)), dr=ui.penDraft||(ui.penDraft={});
@@ -1614,10 +1617,10 @@ function starFx(p,n){animatePlayer(p.id,5000);fxShow('star','💩',{html:`${emoH
 function penFx(g){const P=g.players.filter(p=>(g.penal||{})[p.id]);P.forEach(p=>animatePlayer(p.id,6000));fxShow('cu-pen','⚖️','La sentence est tombée !',P.length?{html:P.map(p=>`${emoHTML(pe(p))} ${esc(p.name)} −${g.penal[p.id]}`).join(' · ')}:'Tout le monde est gracié !');thunder()}
 function winnerHTML(){
   const rk=rankingOf(state), top=rk.slice(0,3);
-  const podium=top.length>=2?`<div class="podium">${[top[1],top[0],top[2]].map((o,k)=>o?`<div><span class="e">${emoHTML(pe(o.p),o.p.id)}</span><span class="who">${esc(o.p.name)}</span><span class="tab">${o.t} pts</span><span class="blk" style="height:${[70,110,50][k]}px">${[2,1,3][k]}</span></div>`:'<div></div>').join('')}</div>`:'';
+  const podium=top.length>=2?`<div class="podium">${[top[1],top[0],top[2]].map((o,k)=>o?`<div><span class="e">${emoHTML(pe(o.p),o.p.id)}</span><span class="who">${esc(o.p.name)}</span><span class="tab">${o.t} pts</span>${penOf(state,o.p.id)?`<span class="ppen" title="Pénalité du tribunal déduite">⚖️ −${penOf(state,o.p.id)}</span>`:''}<span class="blk" style="height:${[70,110,50][k]}px">${[2,1,3][k]}</span></div>`:'<div></div>').join('')}</div>`:'';
   const pend=penPending()?`<div class="check warn" style="font-size:1.1em">⚖️ Le tribunal délibère : ${state.players.filter(p=>starsOf(state,p.id)).map(p=>`${pname(p)} 💩×${starsOf(state,p.id)}`).join(' · ')}. Classement provisoire, sans les pénalités.</div>`:'';
   return `<section class="panel winner">${pend}<div class="label">Le Skull King salue · ${state.rounds.length} manche${state.rounds.length>1?'s':''}${state.rounds.length<ROUNDS?' (partie écourtée)':''}</div>
-    <div class="big">${rk.filter(o=>o.t===rk[0].t).map(o=>pname(o.p)).join(' & ')}</div>${podium}
+    <div class="big">${rk.filter(o=>o.t===rk[0].t).map(o=>pname(o.p)).join(' & ')}</div>${podium}${penPending()?'':penLineHTML(state)}
     ${(()=>{const g={players:state.players,rounds:state.rounds,penal:state.penal,finished:true};return counted(g)?`<div class="label" style="margin-top:8px">Points de tournoi (article 8)</div><div class="tps">${tpHTML(g)}</div>`:`<div class="check warn" style="margin-top:8px">Partie non comptabilisée pour le tournoi : ${whyNotCounted(g)}.</div>`})()}
     ${titlesHTML(state)}
     <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-export="current">📷 Exporter la feuille en image</button></div>
@@ -1942,12 +1945,12 @@ function scoreTableHTML(g,editable){
       return `<td><span class="${cls(s)}">${fmt(s)}</span><small>${e.tricks}/${e.bid}${e.pirates?` ☠${e.pirates}`:''}${e.mermaid?' 🧜':''}</small></td>`}).join('')}</tr>`).join('');
   return `<section class="panel"><div><h2>Livre de bord</h2><p class="sub">Plis/annonce sous chaque score.${editable?' Touchez une manche pour la corriger.':''}</p></div>
     <div class="tablewrap"><table><thead><tr><th></th>${P.map((p,i)=>`<th><span class="dot" style="display:inline-block;background:${col(i)};margin-right:4px"></span>${pname(p)}</th>`).join('')}</tr></thead>
-    <tbody>${rows}<tr class="tot"><td>Total</td>${P.map(p=>`<td>${t[p.id]}</td>`).join('')}</tr></tbody></table></div></section>`;
+    <tbody>${rows}${anyPen(g)?`<tr class="pensum"><td>⚖️ Pénalité</td>${P.map(p=>`<td>${penOf(g,p.id)?'−'+penOf(g,p.id):''}</td>`).join('')}</tr>`:''}<tr class="tot"><td>Total</td>${P.map(p=>`<td>${t[p.id]}</td>`).join('')}</tr></tbody></table></div></section>`;
 }
 function chartSVG(g){
   const n=g.rounds.length;
   const series=g.players.map(p=>{let t=0;const a=[0];g.rounds.forEach((rd,r)=>{t+=score(rno(rd,r),rd.entries[p.id],rd.tv)||0;a.push(t)});return a});
-  let lo=Math.min(0,...series.flat()),hi=Math.max(0,...series.flat());
+  let lo=Math.min(0,...series.flat(),...g.players.map((p,i)=>series[i][n]-(n&&g.penal?penOf(g,p.id):0))),hi=Math.max(0,...series.flat());
   const span=hi-lo||100,stepRaw=span/4,mag=Math.pow(10,Math.floor(Math.log10(stepRaw)));
   const step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=stepRaw);
   lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;if(hi===lo)hi=lo+step;
@@ -1956,8 +1959,9 @@ function chartSVG(g){
   for(let v=lo;v<=hi+1e-9;v+=step) s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0?'#4b6a78':'#22394a'}" stroke-width="1"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v)}</text>`;
   for(let r=1;r<=ROUNDS;r++) s+=`<text x="${x(r)}" y="${H-6}" text-anchor="middle">${r}</text>`;
   const first=nm=>String(nm||'').split(/\s+/)[0].slice(0,12);
-  const lines=series.map((a,i)=>{const pts=a.map((v,r)=>`${x(r).toFixed(1)},${y(v).toFixed(1)}`).join(' ');return `<g class="cl"><title>${esc(g.players[i].name)} : ${a[n]} pts</title><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="10"/><polyline class="ln" points="${pts}" fill="none" stroke="${col(i)}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(n)}" cy="${y(a[n])}" r="4" fill="${col(i)}" stroke="#0d1b24" stroke-width="1.5"/>`});
-  const labs=series.map((a,i)=>({i,y0:y(a[n]),y:y(a[n]),t:`${first(g.players[i].name)} ${a[n]}`})).sort((p,q)=>p.y0-q.y0);
+  const fp=i=>n&&g.penal?penOf(g,g.players[i].id):0;
+  const lines=series.map((a,i)=>{const pts=a.map((v,r)=>`${x(r).toFixed(1)},${y(v).toFixed(1)}`).join(' ');return `<g class="cl"><title>${esc(g.players[i].name)} : ${a[n]-fp(i)} pts${fp(i)?` (dont pénalité −${fp(i)})`:''}</title><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="10"/><polyline class="ln" points="${pts}" fill="none" stroke="${col(i)}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${fp(i)?`<line x1="${x(n)}" y1="${y(a[n])}" x2="${x(n)}" y2="${y(a[n]-fp(i))}" stroke="#ef7b6b" stroke-width="2" stroke-dasharray="3 2"/>`:''}<circle cx="${x(n)}" cy="${y(a[n]-fp(i))}" r="4" fill="${col(i)}" stroke="#0d1b24" stroke-width="1.5"/>`});
+  const labs=series.map((a,i)=>({i,y0:y(a[n]-fp(i)),y:y(a[n]-fp(i)),t:`${first(g.players[i].name)} ${a[n]-fp(i)}${fp(i)?' ⚖️':''}`})).sort((p,q)=>p.y0-q.y0);
   const gap=8.5;for(let k=1;k<labs.length;k++)if(labs[k].y<labs[k-1].y+gap)labs[k].y=labs[k-1].y+gap;
   const over=labs.length?labs[labs.length-1].y-(H-4):0;if(over>0)labs.forEach(l=>l.y-=over);for(let k=labs.length-2;k>=0;k--)if(labs[k].y>labs[k+1].y-gap)labs[k].y=labs[k+1].y-gap;
   const lx=x(n)+8;
@@ -2018,8 +2022,8 @@ function renderTV(){
           <td class="n">${bidBadge(e.bid)}</td><td class="n">${e.tricks==null?'·':e.tricks}</td><td class="bz">${hasSK(e)?`<span class="bzk">${skIcon()} ×${e.pirates==null?'?':e.pirates}</span>`:''}${e.mermaid?'<span class="bzm">🧜‍♀️💀</span>':''}</td>${chk?(()=>{const sc=score(r,e,tv);return `<td class="pts ${cls(sc)}">${fmt(sc)}</td>`})():''}</tr>`}).join('')}
       </tbody></table></div></div></section>`})();
     const RN=Math.max(1,fin?done:done+1), rk=rankingOf(state), mv=rankMoves(state);
-    const grid=`<table class="sgrid"><thead><tr><th title="Classement de la partie">#</th><th class="fn">Joueur</th>${fit?'<th class="trh" title="Classement général du tournoi (saison en cours), pas celui de la partie">🏆</th>':''}${Array.from({length:RN},(_,k)=>`<th class="${k===done&&!fin?'cur':''}">M${k+1}</th>`).join('')}<th class="tt">Total</th></tr></thead><tbody>
-      ${rk.map((o,k)=>{const p=o.p,rank=k>0&&o.t===rk[k-1].t?'':(k+1);return `<tr data-pid="${esc(p.id)}" class="${done&&o.t===rk[0].t?'first':''}"><td class="rk">${rank}</td><td class="fn"><span class="dot" style="display:inline-block;background:${col(o.i)};margin-right:.35em"></span>${pname(p)}${starTag(p.id)} ${mvHTML(mv[p.id]||0)}${fit?'':' '+tourTag(p)}</td>${fit?`<td class="trc">${tourTag(p)}</td>`:''}${Array.from({length:RN},(_,k2)=>{const rd=state.rounds[k2];const e=rd&&rd.entries[p.id];if(!e)return `<td class="zero">${rd?'—':''}</td>`;const sc=score(rno(rd,k2),e,rd.tv);return `<td class="${cls(sc)}${k2===done-1?' newc':''}">${fmt(sc)}</td>`}).join('')}<td class="tot">${o.t}</td></tr>`}).join('')}
+    const grid=`<table class="sgrid"><thead><tr><th title="Classement de la partie">#</th><th class="fn">Joueur</th>${fit?'<th class="trh" title="Classement général du tournoi (saison en cours), pas celui de la partie">🏆</th>':''}${Array.from({length:RN},(_,k)=>`<th class="${k===done&&!fin?'cur':''}">M${k+1}</th>`).join('')}${anyPen()?'<th class="pencol" title="Pénalités du tribunal">⚖️</th>':''}<th class="tt">Total</th></tr></thead><tbody>
+      ${rk.map((o,k)=>{const p=o.p,rank=k>0&&o.t===rk[k-1].t?'':(k+1);return `<tr data-pid="${esc(p.id)}" class="${done&&o.t===rk[0].t?'first':''}"><td class="rk">${rank}</td><td class="fn"><span class="dot" style="display:inline-block;background:${col(o.i)};margin-right:.35em"></span>${pname(p)}${starTag(p.id)} ${mvHTML(mv[p.id]||0)}${fit?'':' '+tourTag(p)}</td>${fit?`<td class="trc">${tourTag(p)}</td>`:''}${Array.from({length:RN},(_,k2)=>{const rd=state.rounds[k2];const e=rd&&rd.entries[p.id];if(!e)return `<td class="zero">${rd?'—':''}</td>`;const sc=score(rno(rd,k2),e,rd.tv);return `<td class="${cls(sc)}${k2===done-1?' newc':''}">${fmt(sc)}</td>`}).join('')}${anyPen()?`<td class="pencol">${penOf(state,p.id)?'−'+penOf(state,p.id):''}</td>`:''}<td class="tot">${o.t}</td></tr>`}).join('')}
       </tbody></table>`;
     if(!fit){
       app.innerHTML=`${header(`${N} joueurs · pli à ${tv} pts · 1<sup>re</sup> édition`,`<div class="roundbadge">${fin?'Partie finie':`Manche <b>${r}</b>/10`}</div>`)}
@@ -2078,7 +2082,7 @@ function renderHistory(){
   const appCard=g=>{if(g.manual)return manCardHTML(g);
     const rk=rankingOf(g),best=rk[0].t;
     return `<details class="pcard"><summary><b>${esc(fdate(g.date))}</b>${g.name?` · <i>${esc(g.name)}</i>`:''} · ${g.finished?`Vainqueur : <span style="color:var(--brass)">${rk.filter(o=>o.t===best).map(o=>pname(o.p)).join(' & ')}</span>${g.rounds.length<ROUNDS?` <span class="dealpill">${g.rounds.length} manches</span>`:''}`:`Interrompue après ${g.rounds.length} manche(s)`}
-      <div class="sub">${rk.map(o=>`${esc(o.p.name)} ${o.t}`).join(' · ')}</div>
+      <div class="sub">${rk.map(o=>`${esc(o.p.name)} ${o.t}${penOf(g,o.p.id)?` <span style="color:var(--bad)">(⚖️−${penOf(g,o.p.id)})</span>`:''}`).join(' · ')}</div>
       ${counted(g)?`<div class="tps" style="margin-top:4px">${tpHTML(g)}</div>`:`<div class="sub" style="color:var(--warn)">Non comptabilisée : ${whyNotCounted(g)}</div>`}</summary>
       ${g.finished?titlesHTML(g):''}
       <div style="margin-top:8px">${scoreTableHTML(g,false).replace('<section class="panel">','<div>').replace(/<\/section>$/,'</div>')}</div>
@@ -2628,7 +2632,8 @@ async function drawSheet(g){
   let colW=n>10?96:n>7?112:130; const left=110, W=Math.max(900,left+colW*n+40), rowH=44, hh=108, top=312; colW=(W-left-40)/n;
   const titlesH=titles.length?60+Math.ceil(titles.length/3)*86:0;
   const tpOn=g.finished&&counted(g), tp=tpOn?tpoints(g):null;
-  const chartH=R?460:0,H=top+rowH*(R+2)+40+titlesH+50+(tpOn?rowH+10:0)+chartH;
+  const PEN=P.filter(p=>penOf(g,p.id)),penH=PEN.length?rowH:0,penLH=PEN.length?34:0;
+  const chartH=R?460:0,H=top+rowH*(R+2)+40+titlesH+50+(tpOn?rowH+10:0)+chartH+penH+penLH;
   const IM={};await Promise.all(P.map(p=>{const ck=cemoKey(pe(p));if(!ck||IM[ck])return null;IM[ck]=null;return new Promise(r=>{const im=new Image();im.onload=()=>{IM[ck]=im;r()};im.onerror=()=>r();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="160" height="160">${CEMO[ck].svg}</svg>`)})}));
   const c=document.createElement('canvas'),k=2;c.width=W*k;c.height=H*k;const x=c.getContext('2d');x.scale(k,k);
   const emo=(e,cx,cy,sz)=>{const ck=cemoKey(e);if(ck&&IM[ck]){x.drawImage(IM[ck],cx-sz/2,cy-sz/2,sz,sz);return}const f=x.font,a=x.textAlign;x.font=`${Math.round(sz*.8)}px sans-serif`;x.textAlign='center';x.fillText(ck?CEMO[ck].fb:String(e||''),cx,cy+sz*.3);x.font=f;x.textAlign=a};
@@ -2659,27 +2664,29 @@ async function drawSheet(g){
       const v=cum[p.id];x.fillStyle=v<0?'#ef7b6b':'#ecdfc4';x.font=(r===R-1?'800 ':'700 ')+'21px Barlow, sans-serif';x.fillText(String(v),sx+4,y+29);const vw=x.measureText(String(v)).width;
       if(bon){x.font='13px sans-serif';x.fillText(e.mermaid?'🧜‍♀️':'💀',sx+4+vw/2+9,y+16)}
       x.fillStyle=sc>0?'rgba(111,207,151,.75)':sc<0?'rgba(239,123,107,.75)':'rgba(147,167,173,.6)';x.font='400 11px Barlow, sans-serif';x.textAlign='right';x.fillText(fmt(sc),x0+colW-6,y+rowH-5)})});}
-  const ty=top+rowH*R;x.strokeStyle='#d9a441';x.lineWidth=2;x.beginPath();x.moveTo(30,ty);x.lineTo(W-30,ty);x.stroke();
+  if(PEN.length){const py=top+rowH*R;x.fillStyle='rgba(239,123,107,.10)';x.fillRect(30,py,W-60,rowH);x.textAlign='left';x.fillStyle='#ef7b6b';x.font='600 17px Barlow, sans-serif';x.fillText('⚖️ Pénalité',44,py+28);P.forEach((p,i)=>{const v=penOf(g,p.id);if(!v)return;const cx=left+colW*i+colW/2;x.textAlign='center';x.fillStyle='#ef7b6b';x.font='800 21px Barlow, sans-serif';x.fillText('−'+v,cx,py+29);const n0=starsOf(g,p.id);if(n0){x.font='11px sans-serif';x.fillText(n0>3?'💩×'+n0:'💩'.repeat(n0),cx,py+rowH-4)}})}
+  const ty=top+rowH*R+penH;x.strokeStyle='#d9a441';x.lineWidth=2;x.beginPath();x.moveTo(30,ty);x.lineTo(W-30,ty);x.stroke();
   x.textAlign='left';x.fillStyle='#d9a441';x.font='26px "Pirata One", Georgia, serif';x.fillText('Total',44,ty+32);
   P.forEach((p,i)=>{x.textAlign='center';x.fillStyle=t[p.id]===rk[0].t?'#d9a441':'#ecdfc4';x.font='800 26px Barlow, sans-serif';x.fillText(String(t[p.id]),left+colW*i+colW/2,ty+34)});
   if(tpOn){const yy=ty+rowH+10;x.textAlign='left';x.fillStyle='#d9a441';x.font='22px "Pirata One", Georgia, serif';x.fillText('Tournoi',44,yy+28);
     P.forEach((p,i)=>{const v=tp[p.id];if(!v)return;const cx=left+colW*i+colW/2,cy=yy+20,c2=v>0?'#5fd38a':'#ef7b6b';x.beginPath();x.arc(cx,cy,19,0,Math.PI*2);x.fillStyle=v>0?'rgba(95,211,138,.14)':'rgba(239,123,107,.14)';x.fill();x.lineWidth=2.5;x.strokeStyle=c2;x.stroke();
       x.textAlign='center';x.fillStyle=c2;x.font='800 18px Barlow, sans-serif';x.fillText(fmt(v),cx,cy+6)})}
   const ry=ty+rowH+16+(tpOn?rowH+10:0); x.textAlign='left';x.fillStyle='#93a7ad';x.font='400 17px Barlow, sans-serif';
-  x.fillText('Classement : '+rk.map((o,i)=>`${i+1}. ${o.p.name} ${o.t}`).join('   '),40,ry,W-80);
-  if(titles.length){let y0=ry+40;const cw=(W-80)/3;titles.forEach((tt,i)=>{const cx=40+cw*(i%3),cy=y0+Math.floor(i/3)*86;
+  x.fillText('Classement : '+rk.map((o,i)=>`${i+1}. ${o.p.name} ${o.t}${penOf(g,o.p.id)?' (⚖️−'+penOf(g,o.p.id)+')':''}`).join('   '),40,ry,W-80);
+  if(PEN.length){x.fillStyle='#ef7b6b';x.font='600 17px Barlow, sans-serif';x.fillText('⚖️ Sentence du tribunal (déjà déduite des totaux) : '+PEN.map(p=>`${p.name} −${penOf(g,p.id)}`).join(' · '),40,ry+penLH,W-80);x.fillStyle='#93a7ad'}
+  if(titles.length){let y0=ry+40+penLH;const cw=(W-80)/3;titles.forEach((tt,i)=>{const cx=40+cw*(i%3),cy=y0+Math.floor(i/3)*86;
     x.fillStyle='#152834';x.fillRect(cx,cy,cw-10,76);x.fillStyle='#d9a441';x.font='22px "Pirata One", Georgia, serif';x.fillText(tt.t,cx+10,cy+24,cw-30);
     x.fillStyle='#ecdfc4';x.font='400 15px Barlow, sans-serif';{const parts=[];(tt.ids||[]).map(id=>P.find(q=>q.id===id)).filter(Boolean).forEach((q,j)=>{if(j)parts.push(', ');parts.push(q)});parts.push(` · ${tt.v} ${tt.unit}`);seq(parts,cx+10,cy+46,24)}x.fillStyle='#93a7ad';x.font='italic 400 14px Barlow, sans-serif';x.fillText(tt.desc.charAt(0).toUpperCase()+tt.desc.slice(1),cx+10,cy+66,cw-30)})}
-  if(chartH){const y0=ry+(titles.length?40+Math.ceil(titles.length/3)*86:0)+24,gx=90,gw=W-gx-230,gy=y0+50,gh=chartH-110;
+  if(chartH){const y0=ry+penLH+(titles.length?40+Math.ceil(titles.length/3)*86:0)+24,gx=90,gw=W-gx-230,gy=y0+50,gh=chartH-110;
     x.textAlign='left';x.fillStyle='#d9a441';x.font='30px "Pirata One", Georgia, serif';x.fillText('Évolution des scores',40,y0+26);
     const cum={};P.forEach(p=>cum[p.id]=[0]);g.rounds.forEach((rd,r)=>P.forEach(p=>{const e=rd.entries[p.id],a=cum[p.id];a.push(a[a.length-1]+(e?(score(rno(rd,r),e,rd.tv)||0):0))}));
-    let mn=0,mx=0;P.forEach(p=>cum[p.id].forEach(v=>{mn=Math.min(mn,v);mx=Math.max(mx,v)}));const st=[10,20,50,100,200,500].find(s0=>(mx-mn)/s0<=6)||1000;mn=Math.floor(mn/st)*st;mx=Math.ceil(mx/st)*st||st;
+    let mn=0,mx=0;P.forEach(p=>{cum[p.id].forEach(v=>{mn=Math.min(mn,v);mx=Math.max(mx,v)});mn=Math.min(mn,cum[p.id][R]-penOf(g,p.id))});const st=[10,20,50,100,200,500].find(s0=>(mx-mn)/s0<=6)||1000;mn=Math.floor(mn/st)*st;mx=Math.ceil(mx/st)*st||st;
     const X=r=>gx+gw*r/R,Y=v=>gy+gh-(v-mn)/(mx-mn)*gh;
     x.font='400 14px Barlow, sans-serif';for(let v=mn;v<=mx;v+=st){x.strokeStyle=v===0?'rgba(236,223,196,.35)':'rgba(147,167,173,.15)';x.lineWidth=v===0?1.5:1;x.beginPath();x.moveTo(gx,Y(v));x.lineTo(gx+gw,Y(v));x.stroke();x.fillStyle='#93a7ad';x.textAlign='right';x.fillText(String(v),gx-10,Y(v)+5)}
     x.textAlign='center';for(let r=1;r<=R;r++)x.fillText(String(r),X(r),gy+gh+24);
-    const ends=[];P.forEach((p,i)=>{const a=cum[p.id];x.strokeStyle=col(i);x.lineWidth=3;x.lineJoin='round';x.beginPath();a.forEach((v,r)=>r?x.lineTo(X(r),Y(v)):x.moveTo(X(r),Y(v)));x.stroke();x.fillStyle=col(i);x.beginPath();x.arc(X(R),Y(a[R]),5,0,Math.PI*2);x.fill();ends.push({p,i,v:a[R],y:Y(a[R])})});
+    const ends=[];P.forEach((p,i)=>{const a=cum[p.id];x.strokeStyle=col(i);x.lineWidth=3;x.lineJoin='round';x.beginPath();a.forEach((v,r)=>r?x.lineTo(X(r),Y(v)):x.moveTo(X(r),Y(v)));x.stroke();const pv=penOf(g,p.id),fv=a[R]-pv;if(pv){x.save();x.strokeStyle='#ef7b6b';x.lineWidth=2.5;x.setLineDash([6,4]);x.beginPath();x.moveTo(X(R),Y(a[R]));x.lineTo(X(R),Y(fv));x.stroke();x.restore()}x.fillStyle=col(i);x.beginPath();x.arc(X(R),Y(fv),5,0,Math.PI*2);x.fill();ends.push({p,i,v:fv,pv,y:Y(fv)})});
     ends.sort((a,b)=>a.y-b.y);for(let j=1;j<ends.length;j++)if(ends[j].y-ends[j-1].y<26)ends[j].y=ends[j-1].y+26;
-    ends.forEach(o=>{x.fillStyle=col(o.i);x.font='600 17px Barlow, sans-serif';pdraw({id:o.p.id,emoji:pe(o.p),name:`${o.p.name} ${o.v}`},X(R)+14,o.y+6,24)})}
+    ends.forEach(o=>{x.fillStyle=col(o.i);x.font='600 17px Barlow, sans-serif';pdraw({id:o.p.id,emoji:pe(o.p),name:`${o.p.name} ${o.v}${o.pv?' ⚖️−'+o.pv:''}`},X(R)+14,o.y+6,24)})}
   x.fillStyle='#4b6a78';x.font='400 13px Barlow, sans-serif';x.textAlign='right';x.fillText('Carnet du Skull King · 1re édition',W-30,H-18);
   return c;
 }
