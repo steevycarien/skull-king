@@ -1183,7 +1183,7 @@ function penPending(){return isFinished()&&anyStars()&&!state.penDone}
 function starTag(id,g){g=g||state;const n=starsOf(g,id),pe=(g.penal||{})[id];return (n?`<span class="startag" title="${n} étoile${n>1?'s':''} : pénalité potentielle de −${n*STAR_PTS} pts">${n>3?'💩×'+n:'💩'.repeat(n)}</span>`:'')+(pe?`<span class="pentag" title="Sentence appliquée">⚖️−${pe}</span>`:'')}
 function penOf(g,id){return +((g||state).penal||{})[id]||0}
 function anyPen(g){g=g||state;return Object.values(g.penal||{}).some(v=>+v>0)}
-function penLineHTML(g){g=g||state;const P=g.players.filter(p=>penOf(g,p.id));if(!P.length)return anyStars(g)&&g.penDone?'<div class="penline">⚖️ Sentence du tribunal : tout le monde est gracié</div>':'';return `<div class="penline">⚖️ Sentence du tribunal, déjà déduite des totaux : ${P.map(p=>`<span class="pl">${pname(p)} <b>−${penOf(g,p.id)}</b></span>`).join(' · ')}</div>`}
+function penLineHTML(g){g=g||state;const P=g.players.filter(p=>penOf(g,p.id));if(!P.length)return anyStars(g)&&g.penDone?'<div class="penline">⚖️ Sentence du tribunal : tout le monde est gracié</div>':'';return `<div class="penline">⚖️ Sentence du tribunal, déjà déduite des totaux :<br>${P.map(p=>`<span class="pl">${pname(p)} <b>−${penOf(g,p.id)}</b></span>`).join(' · ')}</div>`}
 function rankingOf(g){
   const t=totalsOf(g), last=g.rounds[g.rounds.length-1];
   return g.players.map((p,i)=>({p,i,t:t[p.id],d:last?score(rno(last,g.rounds.length-1),last.entries[p.id],last.tv):null})).sort((a,b)=>b.t-a.t);
